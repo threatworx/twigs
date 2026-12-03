@@ -405,7 +405,7 @@ def run_remediation_scan(asset_id_list, args):
     scan_payload = { }
     scan_payload['assets'] = asset_id_list
     scan_payload['remediation_scan'] = True
-    scan_payload['issue_types'] = ["SAST", "IaC", "GCP CIS", "AWS CIS", "OCI CIS", "Azure CIS", "DigitalOcean CIS", "Host Benchmark"]
+    scan_payload['issue_types'] = ["SAST", "IaC", "GCP CIS", "AWS CIS", "OCI CIS", "Azure CIS", "Azure CycleCloud", "DigitalOcean CIS", "Host Benchmark"]
     # Note add "Impact" only if twscan is not being run i.e. no_scan is True
     if args.no_scan:
         scan_payload['issue_types'].append('Impact')

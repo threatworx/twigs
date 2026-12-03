@@ -20,6 +20,7 @@ from . import az_cis_check6 as check6
 from . import az_cis_check7 as check7
 from . import az_cis_check8 as check8
 from . import az_cis_utils as az_cis_utils
+from . import az_cc_checks
 
 ################ CSV EXPORT HELPERS ###################
 # Use HTML Parser
@@ -45,15 +46,17 @@ def c(text):
     #return '"'+ str(text).strip().replace("<br>", "\n").replace("<b>","'").replace("</b>","'").replace('"',"'") + '",'
     return '"'+ str(text).strip().replace("<br>", "\n").replace('"',"'") + '",'
 
-# Process a CSV Row: Add Subscription name column, add newline
+# Process a CSV Row: Add Subscription name and ID columns, add newline
 subname=""
+cur_subid=""
 def r(text):
-    return '"' + subname + '",' + text + "\n"
+    return '"' + subname + '","' + cur_subid + '",' + text + "\n"
 
 ################ HTML HEADER ###################
 def generate_report(subid,name,cloudname):
-    global subname
+    global subname, cur_subid
     subname=name
+    cur_subid=subid
 
     html_start = """
 <html>
@@ -1146,7 +1149,7 @@ th {
 
     ################ CSV EXPORT ###################
     sep = ","
-    csv_content_hdr = '"SUBSCRIPTION","CHECK","RESULT","DETAILS"\n'
+    csv_content_hdr = '"SUBSCRIPTION","SUBSCRIPTION_ID","CHECK","RESULT","DETAILS"\n'
 
     csv_content1_3  = r(c(content13)+c(result13[3]+str(result13[1])+"""/"""+str(result13[2]))+c(result13[0]))
     csv_content12_3  = r(c(content123)+c(result123[3]+str(result123[1])+"""/"""+str(result123[2]))+c(result123[0]))
@@ -1210,6 +1213,10 @@ th {
         cis_result.write(strip_tags(csv_content8))
 
 def run_tests():
+    """Run CIS checks (written to a CSV report) and Azure CycleCloud checks for every subscription.
+    A failure in one subscription is logged and the remaining subscriptions are still scanned.
+    Returns (csv_report_path, cyclecloud_findings); csv_report_path is None if no subscription
+    could be scanned."""
     reportname = tempfile.gettempdir() + os.path.sep + 'azure_cis_bench_out.csv'
     if os.path.isfile(reportname):
         os.remove(reportname)
@@ -1222,14 +1229,40 @@ def run_tests():
             sys.exit(1)
 
         logging.info("Running Azure CIS checks")
+        cc_findings = []
+        scanned = []
+        failed = []
 
         for j in range(0,len(subs[0])):
-            logging.info("Starting CIS Benchmark for: %s", subs[2][j])
-            os.popen('az account set --subscription "%s"' % subs[2][j])
-            generate_report(subs[0][j],subs[2][j],subs[1][j])
+            sub_id, sub_name = subs[0][j], subs[2][j]
+            label = "%s (%s)" % (sub_name, sub_id)
+            logging.info("Starting CIS Benchmark for: %s", label)
+            # Switch by ID and wait: the CIS checks run against the active subscription
+            if not az_cis_utils.set_subscription(sub_id, sub_name):
+                logging.error("Skipping subscription [%s]", label)
+                failed.append(label)
+                continue
+            # CSV rows for a subscription are written only once all its checks complete,
+            # so a failure here leaves no partial results behind
+            try:
+                generate_report(sub_id,sub_name,subs[1][j])
+                scanned.append(label)
+            except Exception as e:
+                logging.error("CIS checks failed for subscription [%s]: %s %s", label, type(e), str(e.args))
+                failed.append(label)
+            try:
+                cc_findings.extend(az_cc_checks.run_checks(sub_id, sub_name))
+            except Exception as e:
+                logging.error("Azure CycleCloud checks failed for subscription [%s]: %s", label, str(e))
 
+        logging.info("Scanned %d of %d subscription(s)", len(scanned), len(subs[0]))
+        if failed:
+            logging.error("Subscription(s) not scanned or only partially scanned: %s", ', '.join(failed))
         logging.info("Done")
-        return reportname
+        if not scanned:
+            logging.error("Azure CIS checks could not be run for any subscription")
+            return None, cc_findings
+        return reportname, cc_findings
     except Exception as e:
         logging.error("Exception in main: %s %s", type(e), str(e.args))
         sys.exit(1)
