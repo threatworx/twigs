@@ -1,0 +1,1838 @@
+{
+  "SEC-AUTH-001": {
+    "cwe": [
+      "CWE-798",
+      "CWE-259"
+    ],
+    "cwe_names": [
+      "Use of Hard-coded Credentials",
+      "Use of Hard-coded Password"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-AUTH-002": {
+    "cwe": [
+      "CWE-732",
+      "CWE-284"
+    ],
+    "cwe_names": [
+      "Incorrect Permission Assignment for Critical Resource",
+      "Improper Access Control"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-AUTH-003": {
+    "cwe": [
+      "CWE-258",
+      "CWE-521"
+    ],
+    "cwe_names": [
+      "Empty Password in Configuration File",
+      "Weak Password Requirements"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-AUTH-004": {
+    "cwe": [
+      "CWE-521",
+      "CWE-262"
+    ],
+    "cwe_names": [
+      "Weak Password Requirements",
+      "Not Using Password Aging"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-AUTH-005": {
+    "cwe": [
+      "CWE-269",
+      "CWE-732"
+    ],
+    "cwe_names": [
+      "Improper Privilege Management",
+      "Incorrect Permission Assignment for Critical Resource"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-AUTHZ-001": {
+    "cwe": [
+      "CWE-269",
+      "CWE-266"
+    ],
+    "cwe_names": [
+      "Improper Privilege Management",
+      "Incorrect Privilege Assignment"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-AUTHZ-002": {
+    "cwe": [
+      "CWE-282",
+      "CWE-269"
+    ],
+    "cwe_names": [
+      "Improper Ownership Management",
+      "Improper Privilege Management"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-AUTHZ-003": {
+    "cwe": [
+      "CWE-639",
+      "CWE-863"
+    ],
+    "cwe_names": [
+      "Authorization Bypass Through User-Controlled Key",
+      "Incorrect Authorization"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-CFG-001": {
+    "cwe": [
+      "CWE-749",
+      "CWE-250"
+    ],
+    "cwe_names": [
+      "Exposed Dangerous Method or Function",
+      "Execution with Unnecessary Privileges"
+    ],
+    "owasp": "A02:2025 Security Misconfiguration"
+  },
+  "SEC-CH-001": {
+    "cwe": [
+      "CWE-918"
+    ],
+    "cwe_names": [
+      "Server-Side Request Forgery (SSRF)"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-CMD-001": {
+    "cwe": [
+      "CWE-78"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-CMD-001-PG": {
+    "cwe": [
+      "CWE-78",
+      "CWE-73"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
+      "External Control of File Name or Path"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-CONFIG-001": {
+    "cwe": [
+      "CWE-798"
+    ],
+    "cwe_names": [
+      "Use of Hard-coded Credentials"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-CONFIG-002": {
+    "cwe": [
+      "CWE-319",
+      "CWE-757"
+    ],
+    "cwe_names": [
+      "Cleartext Transmission of Sensitive Information",
+      "Selection of Less-Secure Algorithm During Negotiation ('Algorithm Downgrade')"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "SEC-CONFIG-003": {
+    "cwe": [
+      "CWE-1392"
+    ],
+    "cwe_names": [
+      "Use of Default Credentials"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-CONFIG-004": {
+    "cwe": [
+      "CWE-284"
+    ],
+    "cwe_names": [
+      "Improper Access Control"
+    ],
+    "owasp": "A02:2025 Security Misconfiguration"
+  },
+  "SEC-CRYPTO-001": {
+    "cwe": [
+      "CWE-328",
+      "CWE-916"
+    ],
+    "cwe_names": [
+      "Use of Weak Hash",
+      "Use of Password Hash With Insufficient Computational Effort"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "SEC-CRYPTO-002": {
+    "cwe": [
+      "CWE-256"
+    ],
+    "cwe_names": [
+      "Plaintext Storage of a Password"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "SEC-CRYPTO-003": {
+    "cwe": [
+      "CWE-321"
+    ],
+    "cwe_names": [
+      "Use of Hard-coded Cryptographic Key"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "SEC-CRYPTO-004": {
+    "cwe": [
+      "CWE-327",
+      "CWE-326"
+    ],
+    "cwe_names": [
+      "Use of a Broken or Risky Cryptographic Algorithm",
+      "Inadequate Encryption Strength"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "SEC-DATA-001": {
+    "cwe": [
+      "CWE-552",
+      "CWE-78"
+    ],
+    "cwe_names": [
+      "Files or Directories Accessible to External Parties",
+      "Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-DATA-002": {
+    "cwe": [
+      "CWE-918"
+    ],
+    "cwe_names": [
+      "Server-Side Request Forgery (SSRF)"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-DOS-001": {
+    "cwe": [
+      "CWE-674",
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Recursion",
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "SEC-DOS-002": {
+    "cwe": [
+      "CWE-1333"
+    ],
+    "cwe_names": [
+      "Inefficient Regular Expression Complexity"
+    ],
+    "owasp": null
+  },
+  "SEC-INFO-001": {
+    "cwe": [
+      "CWE-497",
+      "CWE-200"
+    ],
+    "cwe_names": [
+      "Exposure of Sensitive System Information to an Unauthorized Control Sphere",
+      "Exposure of Sensitive Information to an Unauthorized Actor"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-INFO-002": {
+    "cwe": [
+      "CWE-497"
+    ],
+    "cwe_names": [
+      "Exposure of Sensitive System Information to an Unauthorized Control Sphere"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-INFO-003": {
+    "cwe": [
+      "CWE-208"
+    ],
+    "cwe_names": [
+      "Observable Timing Discrepancy"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-INFO-004": {
+    "cwe": [
+      "CWE-209"
+    ],
+    "cwe_names": [
+      "Generation of Error Message Containing Sensitive Information"
+    ],
+    "owasp": "A10:2025 Mishandling of Exceptional Conditions"
+  },
+  "SEC-INJ-001": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-002": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-003": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-004": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-005": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-006": {
+    "cwe": [
+      "CWE-155"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Wildcards or Matching Symbols"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-007": {
+    "cwe": [
+      "CWE-90"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an LDAP Query ('LDAP Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-008": {
+    "cwe": [
+      "CWE-943"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements in Data Query Logic"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-009": {
+    "cwe": [
+      "CWE-643"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Data within XPath Expressions ('XPath Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-010": {
+    "cwe": [
+      "CWE-1336"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements Used in a Template Engine"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-INJ-011": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-LOG-001": {
+    "cwe": [
+      "CWE-532",
+      "CWE-209"
+    ],
+    "cwe_names": [
+      "Insertion of Sensitive Information into Log File",
+      "Generation of Error Message Containing Sensitive Information"
+    ],
+    "owasp": "A09:2025 Security Logging and Alerting Failures"
+  },
+  "SEC-LOG-002": {
+    "cwe": [
+      "CWE-223"
+    ],
+    "cwe_names": [
+      "Omission of Security-relevant Information"
+    ],
+    "owasp": "A09:2025 Security Logging and Alerting Failures"
+  },
+  "SEC-MYSQL-001": {
+    "cwe": [
+      "CWE-552",
+      "CWE-73"
+    ],
+    "cwe_names": [
+      "Files or Directories Accessible to External Parties",
+      "External Control of File Name or Path"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-ORA-001": {
+    "cwe": [
+      "CWE-918",
+      "CWE-73"
+    ],
+    "cwe_names": [
+      "Server-Side Request Forgery (SSRF)",
+      "External Control of File Name or Path"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-ORA-002": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-ORA-003": {
+    "cwe": [
+      "CWE-89"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-PATH-001": {
+    "cwe": [
+      "CWE-22"
+    ],
+    "cwe_names": [
+      "Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-PATH-002": {
+    "cwe": [
+      "CWE-22",
+      "CWE-829"
+    ],
+    "cwe_names": [
+      "Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')",
+      "Inclusion of Functionality from Untrusted Control Sphere"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-PG-001": {
+    "cwe": [
+      "CWE-89",
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": "A05:2025 Injection"
+  },
+  "SEC-PG-002": {
+    "cwe": [
+      "CWE-426"
+    ],
+    "cwe_names": [
+      "Untrusted Search Path"
+    ],
+    "owasp": "A08:2025 Software or Data Integrity Failures"
+  },
+  "SEC-PG-003": {
+    "cwe": [
+      "CWE-117"
+    ],
+    "cwe_names": [
+      "Improper Output Neutralization for Logs"
+    ],
+    "owasp": "A09:2025 Security Logging and Alerting Failures"
+  },
+  "SEC-PG-004": {
+    "cwe": [
+      "CWE-426",
+      "CWE-250"
+    ],
+    "cwe_names": [
+      "Untrusted Search Path",
+      "Execution with Unnecessary Privileges"
+    ],
+    "owasp": "A08:2025 Software or Data Integrity Failures"
+  },
+  "SEC-PRIV-001": {
+    "cwe": [
+      "CWE-250",
+      "CWE-269"
+    ],
+    "cwe_names": [
+      "Execution with Unnecessary Privileges",
+      "Improper Privilege Management"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-RS-001": {
+    "cwe": [
+      "CWE-798"
+    ],
+    "cwe_names": [
+      "Use of Hard-coded Credentials"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-SESSION-001": {
+    "cwe": [
+      "CWE-522",
+      "CWE-312"
+    ],
+    "cwe_names": [
+      "Insufficiently Protected Credentials",
+      "Cleartext Storage of Sensitive Information"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-SESSION-002": {
+    "cwe": [
+      "CWE-613"
+    ],
+    "cwe_names": [
+      "Insufficient Session Expiration"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-SF-001": {
+    "cwe": [
+      "CWE-798"
+    ],
+    "cwe_names": [
+      "Use of Hard-coded Credentials"
+    ],
+    "owasp": "A07:2025 Authentication Failures"
+  },
+  "SEC-SF-002": {
+    "cwe": [
+      "CWE-276"
+    ],
+    "cwe_names": [
+      "Incorrect Default Permissions"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-SQLITE-001": {
+    "cwe": [
+      "CWE-73",
+      "CWE-552"
+    ],
+    "cwe_names": [
+      "External Control of File Name or Path",
+      "Files or Directories Accessible to External Parties"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-SSRF-001": {
+    "cwe": [
+      "CWE-918"
+    ],
+    "cwe_names": [
+      "Server-Side Request Forgery (SSRF)"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-TSQL-001": {
+    "cwe": [
+      "CWE-918",
+      "CWE-73"
+    ],
+    "cwe_names": [
+      "Server-Side Request Forgery (SSRF)",
+      "External Control of File Name or Path"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "SEC-TSQL-002": {
+    "cwe": [
+      "CWE-676",
+      "CWE-250"
+    ],
+    "cwe_names": [
+      "Use of Potentially Dangerous Function",
+      "Execution with Unnecessary Privileges"
+    ],
+    "owasp": "A02:2025 Security Misconfiguration"
+  },
+  "COMP-AUD-001": {
+    "cwe": [
+      "CWE-223"
+    ],
+    "cwe_names": [
+      "Omission of Security-relevant Information"
+    ],
+    "owasp": "A09:2025 Security Logging and Alerting Failures"
+  },
+  "COMP-CCPA-001": {
+    "cwe": [
+      "CWE-359"
+    ],
+    "cwe_names": [
+      "Exposure of Private Personal Information to an Unauthorized Actor"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "COMP-GDPR-001": {
+    "cwe": [
+      "CWE-359"
+    ],
+    "cwe_names": [
+      "Exposure of Private Personal Information to an Unauthorized Actor"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "COMP-GDPR-002": {
+    "cwe": [
+      "CWE-359"
+    ],
+    "cwe_names": [
+      "Exposure of Private Personal Information to an Unauthorized Actor"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "COMP-GDPR-003": {
+    "cwe": [
+      "CWE-459",
+      "CWE-212"
+    ],
+    "cwe_names": [
+      "Incomplete Cleanup",
+      "Improper Removal of Sensitive Information Before Storage or Transfer"
+    ],
+    "owasp": null
+  },
+  "COMP-GDPR-004": {
+    "cwe": [
+      "CWE-359"
+    ],
+    "cwe_names": [
+      "Exposure of Private Personal Information to an Unauthorized Actor"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "COMP-GDPR-006": {
+    "cwe": [
+      "CWE-359"
+    ],
+    "cwe_names": [
+      "Exposure of Private Personal Information to an Unauthorized Actor"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "COMP-HIPAA-001": {
+    "cwe": [
+      "CWE-778"
+    ],
+    "cwe_names": [
+      "Insufficient Logging"
+    ],
+    "owasp": "A09:2025 Security Logging and Alerting Failures"
+  },
+  "COMP-HIPAA-002": {
+    "cwe": [
+      "CWE-359",
+      "CWE-213"
+    ],
+    "cwe_names": [
+      "Exposure of Private Personal Information to an Unauthorized Actor",
+      "Exposure of Sensitive Information Due to Incompatible Policies"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "COMP-HIPAA-003": {
+    "cwe": [
+      "CWE-319"
+    ],
+    "cwe_names": [
+      "Cleartext Transmission of Sensitive Information"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "COMP-PCI-001": {
+    "cwe": [
+      "CWE-359",
+      "CWE-312"
+    ],
+    "cwe_names": [
+      "Exposure of Private Personal Information to an Unauthorized Actor",
+      "Cleartext Storage of Sensitive Information"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "COMP-PCI-002": {
+    "cwe": [
+      "CWE-312"
+    ],
+    "cwe_names": [
+      "Cleartext Storage of Sensitive Information"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "COMP-SEC-001": {
+    "cwe": [
+      "CWE-311",
+      "CWE-312"
+    ],
+    "cwe_names": [
+      "Missing Encryption of Sensitive Data",
+      "Cleartext Storage of Sensitive Information"
+    ],
+    "owasp": "A04:2025 Cryptographic Failures"
+  },
+  "COMP-SOX-001": {
+    "cwe": [
+      "CWE-778"
+    ],
+    "cwe_names": [
+      "Insufficient Logging"
+    ],
+    "owasp": "A09:2025 Security Logging and Alerting Failures"
+  },
+  "COMP-SOX-002": {
+    "cwe": [
+      "CWE-269"
+    ],
+    "cwe_names": [
+      "Improper Privilege Management"
+    ],
+    "owasp": "A01:2025 Broken Access Control"
+  },
+  "REL-DEAD-001": {
+    "cwe": [
+      "CWE-833"
+    ],
+    "cwe_names": [
+      "Deadlock"
+    ],
+    "owasp": null
+  },
+  "REL-DEAD-002": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "REL-ERR-001": {
+    "cwe": [
+      "CWE-390",
+      "CWE-1069"
+    ],
+    "cwe_names": [
+      "Detection of Error Condition Without Action",
+      "Empty Exception Block"
+    ],
+    "owasp": "A10:2025 Mishandling of Exceptional Conditions"
+  },
+  "REL-IDEM-001": {
+    "cwe": [
+      "CWE-837"
+    ],
+    "cwe_names": [
+      "Improper Enforcement of a Single, Unique Action"
+    ],
+    "owasp": null
+  },
+  "REL-IDEM-002": {
+    "cwe": [
+      "CWE-837"
+    ],
+    "cwe_names": [
+      "Improper Enforcement of a Single, Unique Action"
+    ],
+    "owasp": null
+  },
+  "REL-MYSQL-001": {
+    "cwe": [
+      "CWE-390"
+    ],
+    "cwe_names": [
+      "Detection of Error Condition Without Action"
+    ],
+    "owasp": "A10:2025 Mishandling of Exceptional Conditions"
+  },
+  "REL-MYSQL-003": {
+    "cwe": [
+      "CWE-176"
+    ],
+    "cwe_names": [
+      "Improper Handling of Unicode Encoding"
+    ],
+    "owasp": null
+  },
+  "REL-ORA-001": {
+    "cwe": [
+      "CWE-835",
+      "CWE-674"
+    ],
+    "cwe_names": [
+      "Loop with Unreachable Exit Condition ('Infinite Loop')",
+      "Uncontrolled Recursion"
+    ],
+    "owasp": null
+  },
+  "REL-RACE-001": {
+    "cwe": [
+      "CWE-362"
+    ],
+    "cwe_names": [
+      "Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')"
+    ],
+    "owasp": null
+  },
+  "REL-RACE-002": {
+    "cwe": [
+      "CWE-367"
+    ],
+    "cwe_names": [
+      "Time-of-check Time-of-use (TOCTOU) Race Condition"
+    ],
+    "owasp": null
+  },
+  "REL-RETRY-001": {
+    "cwe": [
+      "CWE-755"
+    ],
+    "cwe_names": [
+      "Improper Handling of Exceptional Conditions"
+    ],
+    "owasp": "A10:2025 Mishandling of Exceptional Conditions"
+  },
+  "REL-SF-001": {
+    "cwe": [
+      "CWE-755"
+    ],
+    "cwe_names": [
+      "Improper Handling of Exceptional Conditions"
+    ],
+    "owasp": "A10:2025 Mishandling of Exceptional Conditions"
+  },
+  "REL-TIMEOUT-001": {
+    "cwe": [
+      "CWE-400",
+      "CWE-1088"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption",
+      "Synchronous Access of Remote Resource without Timeout"
+    ],
+    "owasp": null
+  },
+  "REL-TSQL-002": {
+    "cwe": [
+      "CWE-362"
+    ],
+    "cwe_names": [
+      "Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')"
+    ],
+    "owasp": null
+  },
+  "REL-TSQL-003": {
+    "cwe": [
+      "CWE-755"
+    ],
+    "cwe_names": [
+      "Improper Handling of Exceptional Conditions"
+    ],
+    "owasp": "A10:2025 Mishandling of Exceptional Conditions"
+  },
+  "REL-TXN-001": {
+    "cwe": [
+      "CWE-460"
+    ],
+    "cwe_names": [
+      "Improper Cleanup on Thrown Exception"
+    ],
+    "owasp": "A10:2025 Mishandling of Exceptional Conditions"
+  },
+  "REL-TXN-003": {
+    "cwe": [
+      "CWE-1071"
+    ],
+    "cwe_names": [
+      "Empty Code Block"
+    ],
+    "owasp": null
+  },
+  "PERF-AGG-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-AGG-002": {
+    "cwe": [
+      "CWE-1164"
+    ],
+    "cwe_names": [
+      "Irrelevant Code"
+    ],
+    "owasp": null
+  },
+  "PERF-BATCH-001": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-BATCH-002": {
+    "cwe": [
+      "CWE-1050"
+    ],
+    "cwe_names": [
+      "Excessive Platform Resource Consumption within a Loop"
+    ],
+    "owasp": null
+  },
+  "PERF-BQ-001": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-BQ-002": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-CH-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-CH-002": {
+    "cwe": [
+      "CWE-1049"
+    ],
+    "cwe_names": [
+      "Excessive Data Query Operations in a Large Data Table"
+    ],
+    "owasp": null
+  },
+  "PERF-CH-003": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-CURSOR-001": {
+    "cwe": [
+      "CWE-1050"
+    ],
+    "cwe_names": [
+      "Excessive Platform Resource Consumption within a Loop"
+    ],
+    "owasp": null
+  },
+  "PERF-CURSOR-002": {
+    "cwe": [
+      "CWE-1050"
+    ],
+    "cwe_names": [
+      "Excessive Platform Resource Consumption within a Loop"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-002": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-003": {
+    "cwe": [
+      "CWE-1067",
+      "CWE-704"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource",
+      "Incorrect Type Conversion or Cast"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-004": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-005": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-006": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-007": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-008": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-IDX-009": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-JOIN-001": {
+    "cwe": [
+      "CWE-1049"
+    ],
+    "cwe_names": [
+      "Excessive Data Query Operations in a Large Data Table"
+    ],
+    "owasp": null
+  },
+  "PERF-JOIN-002": {
+    "cwe": [
+      "CWE-1049"
+    ],
+    "cwe_names": [
+      "Excessive Data Query Operations in a Large Data Table"
+    ],
+    "owasp": null
+  },
+  "PERF-LOCK-002": {
+    "cwe": [
+      "CWE-413"
+    ],
+    "cwe_names": [
+      "Improper Resource Locking"
+    ],
+    "owasp": null
+  },
+  "PERF-LOCK-003": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-MEM-001": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-MEM-002": {
+    "cwe": [
+      "CWE-770"
+    ],
+    "cwe_names": [
+      "Allocation of Resources Without Limits or Throttling"
+    ],
+    "owasp": null
+  },
+  "PERF-MEM-003": {
+    "cwe": [
+      "CWE-1164"
+    ],
+    "cwe_names": [
+      "Irrelevant Code"
+    ],
+    "owasp": null
+  },
+  "PERF-MEM-004": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-MYSQL-001": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-MYSQL-002": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-MYSQL-004": {
+    "cwe": [
+      "CWE-477"
+    ],
+    "cwe_names": [
+      "Use of Obsolete Function"
+    ],
+    "owasp": null
+  },
+  "PERF-PG-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-PG-002": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-PG-003": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-PRESTO-001": {
+    "cwe": [
+      "CWE-1049"
+    ],
+    "cwe_names": [
+      "Excessive Data Query Operations in a Large Data Table"
+    ],
+    "owasp": null
+  },
+  "PERF-PRESTO-002": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-RS-002": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-RS-003": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-SCALAR-001": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-SCALAR-002": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-SCAN-002": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-SCAN-003": {
+    "cwe": [
+      "CWE-770"
+    ],
+    "cwe_names": [
+      "Allocation of Resources Without Limits or Throttling"
+    ],
+    "owasp": null
+  },
+  "PERF-SCAN-004": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-SCAN-005": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-SF-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-SF-002": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-SORT-001": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "PERF-SPARK-001": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "PERF-SPARK-002": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-SQLITE-002": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-TSQL-002": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "PERF-TSQL-003": {
+    "cwe": [
+      "CWE-1067",
+      "CWE-704"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource",
+      "Incorrect Type Conversion or Cast"
+    ],
+    "owasp": null
+  },
+  "PERF-TSQL-004": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "SCHEMA-IDX-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-BQ-002": {
+    "cwe": [
+      "CWE-770"
+    ],
+    "cwe_names": [
+      "Allocation of Resources Without Limits or Throttling"
+    ],
+    "owasp": null
+  },
+  "COST-BQ-003": {
+    "cwe": [
+      "CWE-1041"
+    ],
+    "cwe_names": [
+      "Use of Redundant Code"
+    ],
+    "owasp": null
+  },
+  "COST-COMPUTE-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-COMPUTE-002": {
+    "cwe": [
+      "CWE-1176"
+    ],
+    "cwe_names": [
+      "Inefficient CPU Computation"
+    ],
+    "owasp": null
+  },
+  "COST-IDX-001": {
+    "cwe": [
+      "CWE-1089"
+    ],
+    "cwe_names": [
+      "Large Data Table with Excessive Number of Indices"
+    ],
+    "owasp": null
+  },
+  "COST-IDX-002": {
+    "cwe": [
+      "CWE-1089"
+    ],
+    "cwe_names": [
+      "Large Data Table with Excessive Number of Indices"
+    ],
+    "owasp": null
+  },
+  "COST-IDX-003": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-IDX-004": {
+    "cwe": [
+      "CWE-1089"
+    ],
+    "cwe_names": [
+      "Large Data Table with Excessive Number of Indices"
+    ],
+    "owasp": null
+  },
+  "COST-IO-001": {
+    "cwe": [
+      "CWE-1164"
+    ],
+    "cwe_names": [
+      "Irrelevant Code"
+    ],
+    "owasp": null
+  },
+  "COST-ORA-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-PAGE-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-PAGE-002": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-PAGE-003": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-PRESTO-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-SPARK-001": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "COST-SPARK-002": {
+    "cwe": [
+      "CWE-770"
+    ],
+    "cwe_names": [
+      "Allocation of Resources Without Limits or Throttling"
+    ],
+    "owasp": null
+  },
+  "COST-TSQL-001": {
+    "cwe": [
+      "CWE-1050"
+    ],
+    "cwe_names": [
+      "Excessive Platform Resource Consumption within a Loop"
+    ],
+    "owasp": null
+  },
+  "QUAL-CH-001": {
+    "cwe": [
+      "CWE-400"
+    ],
+    "cwe_names": [
+      "Uncontrolled Resource Consumption"
+    ],
+    "owasp": null
+  },
+  "QUAL-COMPLEX-001": {
+    "cwe": [
+      "CWE-1124"
+    ],
+    "cwe_names": [
+      "Excessively Deep Nesting"
+    ],
+    "owasp": null
+  },
+  "QUAL-COMPLEX-002": {
+    "cwe": [
+      "CWE-1124"
+    ],
+    "cwe_names": [
+      "Excessively Deep Nesting"
+    ],
+    "owasp": null
+  },
+  "QUAL-COMPLEX-003": {
+    "cwe": [
+      "CWE-1120"
+    ],
+    "cwe_names": [
+      "Excessive Code Complexity"
+    ],
+    "owasp": null
+  },
+  "QUAL-COMPLEX-004": {
+    "cwe": [
+      "CWE-1121"
+    ],
+    "cwe_names": [
+      "Excessive McCabe Cyclomatic Complexity"
+    ],
+    "owasp": null
+  },
+  "QUAL-COMPLEX-005": {
+    "cwe": [
+      "CWE-1080"
+    ],
+    "cwe_names": [
+      "Source Code File with Excessive Number of Lines of Code"
+    ],
+    "owasp": null
+  },
+  "QUAL-DEAD-001": {
+    "cwe": [
+      "CWE-1164"
+    ],
+    "cwe_names": [
+      "Irrelevant Code"
+    ],
+    "owasp": null
+  },
+  "QUAL-DEAD-002": {
+    "cwe": [
+      "CWE-561"
+    ],
+    "cwe_names": [
+      "Dead Code"
+    ],
+    "owasp": null
+  },
+  "QUAL-DEAD-003": {
+    "cwe": [
+      "CWE-1041"
+    ],
+    "cwe_names": [
+      "Use of Redundant Code"
+    ],
+    "owasp": null
+  },
+  "QUAL-DEBT-001": {
+    "cwe": [
+      "CWE-546"
+    ],
+    "cwe_names": [
+      "Suspicious Comment"
+    ],
+    "owasp": null
+  },
+  "QUAL-DOC-001": {
+    "cwe": [
+      "CWE-1059"
+    ],
+    "cwe_names": [
+      "Insufficient Technical Documentation"
+    ],
+    "owasp": null
+  },
+  "QUAL-DOC-002": {
+    "cwe": [
+      "CWE-1106"
+    ],
+    "cwe_names": [
+      "Insufficient Use of Symbolic Constants"
+    ],
+    "owasp": null
+  },
+  "QUAL-DOC-003": {
+    "cwe": [
+      "CWE-1059"
+    ],
+    "cwe_names": [
+      "Insufficient Technical Documentation"
+    ],
+    "owasp": null
+  },
+  "QUAL-DRY-001": {
+    "cwe": [
+      "CWE-1041"
+    ],
+    "cwe_names": [
+      "Use of Redundant Code"
+    ],
+    "owasp": null
+  },
+  "QUAL-DUCK-001": {
+    "cwe": [
+      "CWE-477"
+    ],
+    "cwe_names": [
+      "Use of Obsolete Function"
+    ],
+    "owasp": null
+  },
+  "QUAL-MODERN-001": {
+    "cwe": [
+      "CWE-1076"
+    ],
+    "cwe_names": [
+      "Insufficient Adherence to Expected Conventions"
+    ],
+    "owasp": null
+  },
+  "QUAL-MODERN-002": {
+    "cwe": [
+      "CWE-1106"
+    ],
+    "cwe_names": [
+      "Insufficient Use of Symbolic Constants"
+    ],
+    "owasp": null
+  },
+  "QUAL-MODERN-004": {
+    "cwe": [
+      "CWE-478"
+    ],
+    "cwe_names": [
+      "Missing Default Case in Multiple Condition Expression"
+    ],
+    "owasp": null
+  },
+  "QUAL-MYSQL-001": {
+    "cwe": [
+      "CWE-477"
+    ],
+    "cwe_names": [
+      "Use of Obsolete Function"
+    ],
+    "owasp": null
+  },
+  "QUAL-MYSQL-003": {
+    "cwe": [
+      "CWE-477"
+    ],
+    "cwe_names": [
+      "Use of Obsolete Function"
+    ],
+    "owasp": null
+  },
+  "QUAL-NAME-001": {
+    "cwe": [
+      "CWE-1099"
+    ],
+    "cwe_names": [
+      "Inconsistent Naming Conventions for Identifiers"
+    ],
+    "owasp": null
+  },
+  "QUAL-NAME-002": {
+    "cwe": [
+      "CWE-1099"
+    ],
+    "cwe_names": [
+      "Inconsistent Naming Conventions for Identifiers"
+    ],
+    "owasp": null
+  },
+  "QUAL-NAME-003": {
+    "cwe": [
+      "CWE-1099"
+    ],
+    "cwe_names": [
+      "Inconsistent Naming Conventions for Identifiers"
+    ],
+    "owasp": null
+  },
+  "QUAL-NAME-004": {
+    "cwe": [
+      "CWE-1076"
+    ],
+    "cwe_names": [
+      "Insufficient Adherence to Expected Conventions"
+    ],
+    "owasp": null
+  },
+  "QUAL-NULL-001": {
+    "cwe": [
+      "CWE-480"
+    ],
+    "cwe_names": [
+      "Use of Incorrect Operator"
+    ],
+    "owasp": null
+  },
+  "QUAL-ORA-003": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "QUAL-PG-002": {
+    "cwe": [
+      "CWE-1078"
+    ],
+    "cwe_names": [
+      "Inappropriate Source Code Style or Formatting"
+    ],
+    "owasp": null
+  },
+  "QUAL-SCHEMA-003": {
+    "cwe": [
+      "CWE-1067"
+    ],
+    "cwe_names": [
+      "Excessive Execution of Sequential Searches of Data Resource"
+    ],
+    "owasp": null
+  },
+  "QUAL-SCHEMA-004": {
+    "cwe": [
+      "CWE-1339"
+    ],
+    "cwe_names": [
+      "Insufficient Precision or Accuracy of a Real Number"
+    ],
+    "owasp": null
+  },
+  "QUAL-STYLE-004": {
+    "cwe": [
+      "CWE-1085"
+    ],
+    "cwe_names": [
+      "Invokable Control Element with Excessive Volume of Commented-out Code"
+    ],
+    "owasp": null
+  },
+  "QUAL-STYLE-005": {
+    "cwe": [
+      "CWE-1076"
+    ],
+    "cwe_names": [
+      "Insufficient Adherence to Expected Conventions"
+    ],
+    "owasp": null
+  },
+  "QUAL-TEST-003": {
+    "cwe": [
+      "CWE-489"
+    ],
+    "cwe_names": [
+      "Active Debug Code"
+    ],
+    "owasp": null
+  }
+}
