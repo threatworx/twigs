@@ -5,6 +5,7 @@ include LICENSE
 include README.rst
 include twigs/gd-ca-bundle.crt
 include twigs/gcp_cis_tool/recommendations.json
+include twigs/slowql_rule_mappings.json
 include twigs/shadow_ai_signatures.json
 include powershell/ShadowAI.psm1
 

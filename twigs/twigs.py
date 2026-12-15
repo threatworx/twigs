@@ -1041,6 +1041,7 @@ def main(args=None):
         parser_repo.add_argument('--mask_secret', action='store_true', help='Mask identified secret before storing for reference in ThreatWorx.')
         parser_repo.add_argument('--no_code', action='store_true', help='Disable storing code for reference in ThreatWorx.')
         parser_repo.add_argument('--sast', action='store_true', help='Perform static code analysis on your source code')
+        parser_repo.add_argument('--sql_dialect', choices=['tsql','oracle','postgresql','mysql'], help='Specify an optional SQL dialect')
         parser_repo.add_argument('--iac_checks', action='store_true', help='Perform security checks on IaC templates')
         parser_repo.add_argument('--ignore_comments', action='store_true', help='Ignore lines in source code containing comments for secrets scan')
 
