@@ -1107,7 +1107,7 @@ def main(args=None):
         # Arguments required for Bitbucket discovery
         parser_bb = subparsers.add_parser ("bitbucket", help = "Discover Bitbucket repositories as assets")
         parser_bb.add_argument('--bb_user', help='A valid Bitbucket user name to be used for authentication', required=True)
-        parser_bb.add_argument('--bb_app_password', help='A valid Bitbucket app password. Must have correct permissions to read repositories and metadata', required=True)
+        parser_bb.add_argument('--bb_api_token', help='A valid Bitbucket API token for the specified user. Must be scoped with correct permissions to read repositories and metadata', required=True)
         parser_bb.add_argument('--bb_repo_url', help='Bitbucket API repo URL for your workspace. Usually looks like "https://api.bitbucket.org/2.0/repositories/<myworkspace>" with your workspace name', required=True)
         parser_bb.add_argument('--repo', help=argparse.SUPPRESS)
         parser_bb.add_argument('--branch', help=argparse.SUPPRESS)

@@ -1098,8 +1098,9 @@ def get_inventory(args):
             if temp_assets is not None:
                 assets.extend(temp_assets)
         return assets
-    elif hasattr(args, 'bb_app_password'):
-        response = requests.get(args.bb_repo_url, auth=(args.bb_user, args.bb_app_password), verify=False)
+    elif hasattr(args, 'bb_api_token'):
+        headers = { "Authorization" : "Bearer %s" % args.bb_api_token }
+        response = requests.get(args.bb_repo_url, headers = headers, verify=False)
         if response is None or response.status_code != 200:
             logging.error("Could not list repositories for Bitbucket using the given credentials")
             logging.debug(response.text)
@@ -1108,7 +1109,7 @@ def get_inventory(args):
         assets = []
         for repo in repos['values']:
             logging.info("Discovering repo [%s] as an asset", repo['links']['html']['href'])
-            args.repo = repo['links']['html']['href'].replace("//","//"+args.bb_user+":"+args.bb_app_password+"@")
+            args.repo = repo['links']['html']['href'].replace("//","//"+args.bb_user+":"+args.bb_api_token+"@")
             logging.debug("Repo URL: %s", args.repo)
             temp_assets = get_inventory_helper(args)
             if temp_assets is not None:
