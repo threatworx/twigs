@@ -41,6 +41,7 @@ def get_issues_from_csv_file(config_issues_csv, assetid):
     return findings
 
 def run_azure_cis_bench(args):
+    logging.warning("'twigs azure_cis' is deprecated and will be removed in a future release; use 'twigs azure-cspm' instead")
     if args.assetid.strip() == "":
         logging.error("[assetid] cannot be empty")
         utils.tw_exit(1)

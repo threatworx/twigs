@@ -60,6 +60,7 @@ try:
     from . import docker_cis
     from . import aws_cis
     from . import azure_cis
+    from . import azure_cspm
     from . import azure_functions
     from . import gcp_cis
     from . import k8s_cis
@@ -96,6 +97,7 @@ except (ImportError,ValueError):
     from twigs import docker_cis
     from twigs import aws_cis
     from twigs import azure_cis
+    from twigs import azure_cspm
     from twigs import azure_functions
     from twigs import gcp_cis
     from twigs import k8s_cis
@@ -405,7 +407,7 @@ def run_remediation_scan(asset_id_list, args):
     scan_payload = { }
     scan_payload['assets'] = asset_id_list
     scan_payload['remediation_scan'] = True
-    scan_payload['issue_types'] = ["SAST", "IaC", "GCP CIS", "AWS CIS", "OCI CIS", "Azure CIS", "Azure CycleCloud", "DigitalOcean CIS", "Host Benchmark"]
+    scan_payload['issue_types'] = ["SAST", "IaC", "GCP CIS", "AWS CIS", "OCI CIS", "Azure CIS", "Azure CSPM", "Azure CycleCloud", "DigitalOcean CIS", "Host Benchmark"]
     # Note add "Impact" only if twscan is not being run i.e. no_scan is True
     if args.no_scan:
         scan_payload['issue_types'].append('Impact')
@@ -550,6 +552,11 @@ def add_attack_surface_label(args, assets):
             as_label = "Cloud::AWS::Account"
         elif args.mode == 'azure_cis':
             as_label = "Cloud::Azure::Tenant"
+        elif args.mode == 'azure-cspm':
+            if 'Microsoft Entra ID' in (asset.get('tags') or []):
+                as_label = "Cloud::Azure::Tenant"
+            else:
+                as_label = "Cloud::Azure::Subscription"
         elif args.mode == 'gcp_cis':
             as_label = "Cloud::GCP::Org"
         elif args.mode == 'oci_cis':
@@ -1041,7 +1048,6 @@ def main(args=None):
         parser_repo.add_argument('--mask_secret', action='store_true', help='Mask identified secret before storing for reference in ThreatWorx.')
         parser_repo.add_argument('--no_code', action='store_true', help='Disable storing code for reference in ThreatWorx.')
         parser_repo.add_argument('--sast', action='store_true', help='Perform static code analysis on your source code')
-        parser_repo.add_argument('--sql_dialect', choices=['tsql','oracle','postgresql','mysql'], help='Specify an optional SQL dialect')
         parser_repo.add_argument('--iac_checks', action='store_true', help='Perform security checks on IaC templates')
         parser_repo.add_argument('--ignore_comments', action='store_true', help='Ignore lines in source code containing comments for secrets scan')
 
@@ -1131,6 +1137,7 @@ def main(args=None):
         parser_bb.add_argument('--mask_secret', action='store_true', help='Mask identified secret before storing for reference in ThreatWorx.')
         parser_bb.add_argument('--no_code', action='store_true', help='Disable storing code for reference in ThreatWorx.')
         parser_bb.add_argument('--sast', action='store_true', help='Perform static code analysis on your source code')
+        parser_repo.add_argument('--sql_dialect', choices=['tsql','oracle','postgresql','mysql'], help='Specify an optional SQL dialect')
         parser_bb.add_argument('--iac_checks', action='store_true', help='Perform security checks on IaC templates')
         parser_bb.add_argument('--ignore_comments', action='store_true', help='Ignore lines in source code containing comments for secrets scan')
 
@@ -1393,9 +1400,13 @@ def main(args=None):
 
 
         # Arguments required for Azure CIS benchmarks
-        parser_az_cis = subparsers.add_parser("azure_cis", help = "Run Azure CIS benchmarks")
+        parser_az_cis = subparsers.add_parser("azure_cis", help = "[Deprecated: use azure-cspm] Run Azure CIS benchmarks")
         parser_az_cis.add_argument('--assetid', help='A unique ID to be assigned to the discovered asset', required=True)
         parser_az_cis.add_argument('--assetname', help='A name/label to be assigned to the discovered asset')
+
+        # Arguments required for Azure CSPM checks (uses the current Azure CLI login)
+        parser_az_cspm = subparsers.add_parser("azure-cspm", aliases=["azure_cspm"], help = "Run Azure cloud security posture (CSPM) checks. Reports one asset per subscription")
+        parser_az_cspm.add_argument('--subscriptions', help='Comma separated subscription IDs or names to scan. Defaults to all subscriptions visible to the Azure CLI login')
 
         # Arguments required for GCP CIS benchmarks
         parser_gcp_cis = subparsers.add_parser("gcp_cis", help = "Run Google Cloud Platform CIS benchmarks")
@@ -1489,6 +1500,8 @@ def main(args=None):
         parser_trustmodel.add_argument('--evaluation_id', help=argparse.SUPPRESS, type=int)
 
         args = parser.parse_args()
+        if args.mode == 'azure_cspm':
+            args.mode = 'azure-cspm'
         if args.out is not None:
             args.sbom  = args.out
 
@@ -1664,6 +1677,8 @@ def main(args=None):
             assets = aws_cis.get_inventory(args, True)
         elif args.mode == 'azure_cis':
             assets = azure_cis.get_inventory(args)
+        elif args.mode == 'azure-cspm':
+            assets = azure_cspm.get_inventory(args)
         elif args.mode == 'gcp_cis':
             assets = gcp_cis.get_inventory(args)
         elif args.mode == 'oci_cis':

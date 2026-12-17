@@ -1,5 +1,9 @@
 # Azure CIS and Azure CycleCloud checks: required permissions
 
+> **Deprecated:** `twigs azure_cis` is deprecated and will be removed in a future release. Use
+> [`twigs azure-cspm`](../azure_cspm/README.md), which covers far more of Azure, reports one asset per
+> subscription and also runs the CycleCloud checks described below.
+
 `twigs azure_cis` runs the Azure CIS benchmark checks for **every subscription
 visible to the logged-in Azure CLI identity** (`az account list`).
 In each subscription that contains Azure CycleCloud, it also runs the Azure
