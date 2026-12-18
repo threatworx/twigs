@@ -414,3 +414,65 @@ def redis_keys(inv):
     for r in inv.resources(REDIS):
         if not is_true(p(r, 'disableAccessKeyAuthentication')):
             yield Finding(r['id'], "%s allows access key authentication" % label(r))
+
+
+# --------------------------------------------------------------------------
+# Vulnerability assessment, audit retention and connection logs
+# --------------------------------------------------------------------------
+SQL_VA_EXPRESS = '/sqlVulnerabilityAssessments/default?api-version=2025-01-01'
+SQL_VA_CLASSIC = '/vulnerabilityAssessments/default?api-version=2021-11-01'
+
+
+@check(id='azure-cspm-sql-010', service='Azure SQL', rating=2,
+       title='Azure SQL vulnerability assessment is not enabled',
+       description='Neither the express nor the classic configuration of SQL vulnerability assessment with recurring scans is enabled on the SQL server.',
+       rationale='The scans find risky permissions, exposed data and missing security settings inside the databases, which cannot be seen from outside.',
+       remediation='Enable Microsoft Defender for Azure SQL Databases, then enable vulnerability assessment with the express configuration on the server.',
+       references=['https://learn.microsoft.com/azure/defender-for-cloud/sql-azure-vulnerability-assessment-overview', SQL_BASELINE],
+       mcsb=['PV-5'])
+def sql_va(inv):
+    servers = inv.resources(SQL)
+    on = set(s['id'] for s, body in inv.children(servers, SQL_VA_EXPRESS) if low(p(body or {}, 'state')) == 'enabled')
+    rest = [s for s in servers if s['id'] not in on]
+    skipped = len(inv.skips)
+    on.update(s['id'] for s, body in inv.children(rest, SQL_VA_CLASSIC) if is_true(p(body or {}, 'recurringScans.isEnabled')))
+    unread = ' '.join(reason for _, reason in inv.skips[skipped:])
+    for s in rest:
+        if s['id'] not in on and s['name'] + ':' not in unread:
+            yield Finding(s['id'], "%s has no vulnerability assessment with recurring scans" % label(s))
+
+
+@check(id='azure-cspm-sql-011', service='Azure SQL', rating=2,
+       title='Azure SQL audit logs are kept for less than 90 days',
+       description='Server auditing writes to a storage account and deletes the logs after fewer than 90 days.',
+       rationale='Intrusions are often discovered months later. Without older audit logs you cannot tell which data was accessed.',
+       remediation='Set the retention to 90 days or more (0 keeps the logs without limit), or send the audit logs to a Log Analytics workspace: az sql server audit-policy update -n <server> -g <rg> --retention-days 90',
+       references=['https://learn.microsoft.com/azure/azure-sql/database/auditing-overview', SQL_BASELINE],
+       mcsb=['LT-6'])
+def sql_audit_retention(inv):
+    for s, body in inv.children(inv.resources(SQL), SQL_AUDIT):
+        days = p(body or {}, 'retentionDays') or 0
+        if low(p(body or {}, 'state')) == 'enabled' and p(body, 'storageEndpoint') and 0 < int(days) < 90:
+            yield Finding(s['id'], "%s keeps audit logs for %s days" % (label(s), days))
+
+
+@check(id='azure-cspm-dbflex-008', service='Azure Database for PostgreSQL / MySQL', rating=2,
+       title='Flexible server does not log connections',
+       description='PostgreSQL: log_connections or log_disconnections is off. MySQL: audit_log_enabled is off, or audit_log_events does not include CONNECTION.',
+       rationale='Connection logs show who connected, from where and when. They are needed to detect password guessing and to investigate a breach.',
+       remediation='PostgreSQL: set log_connections and log_disconnections to on. MySQL: set audit_log_enabled to ON and include CONNECTION in audit_log_events. Then export the server logs with a diagnostic setting.',
+       references=['https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-logging',
+                   'https://learn.microsoft.com/azure/mysql/flexible-server/concepts-audit-logs'],
+       mcsb=['LT-3'])
+def flex_connection_logs(inv):
+    problems = {}
+    for kind, names in ((PG, ('log_connections', 'log_disconnections')), (MYSQL, ('audit_log_enabled', 'audit_log_events'))):
+        servers = [s for s in _flex(inv) if low(s.get('type')) == kind]
+        for name in names:
+            for s, body in _flex_children(inv, servers, '/configurations/' + name):
+                value = low(p(body or {}, 'value'))
+                ok = 'connection' in [v.strip() for v in value.split(',')] if name == 'audit_log_events' else value not in ('', 'off')
+                if not ok:
+                    problems.setdefault(s['id'], (s, []))[1].append('%s=%s' % (name, value or 'not set'))
+    for s, bad in problems.values():
+        yield Finding(s['id'], "%s server %s has %s" % (_engine(s), label(s), ', '.join(bad)))

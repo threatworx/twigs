@@ -181,3 +181,19 @@ def acr_anonymous(inv):
     for r in inv.resources(ACR):
         if is_true(p(r, 'anonymousPullEnabled')):
             yield Finding(r['id'], "%s allows anonymous pull" % label(r))
+
+
+@check(id='azure-cspm-aks-010', service='AKS', rating=2,
+       title='AKS node operating system is not updated automatically',
+       description='The node OS upgrade channel of the cluster is None or Unmanaged, so Azure does not install node security updates.',
+       rationale='Cluster nodes are virtual machines with their own operating system vulnerabilities. Upgrading Kubernetes alone does not keep them patched.',
+       remediation='az aks update -n <cluster> -g <rg> --node-os-upgrade-channel NodeImage (or SecurityPatch), with a planned maintenance window.',
+       references=['https://learn.microsoft.com/azure/aks/auto-upgrade-node-os-image', AKS_BASELINE],
+       mcsb=['PV-6'])
+def node_os_upgrade(inv):
+    for c in _clusters(inv):
+        if low(p(c, 'autoUpgradeProfile.upgradeChannel')) == 'node-image':
+            continue     # this cluster channel updates the node image itself
+        channel = p(c, 'autoUpgradeProfile.nodeOSUpgradeChannel')
+        if low(channel) in ('', 'none', 'unmanaged'):
+            yield Finding(c['id'], "%s has node OS upgrade channel %s" % (label(c), channel or 'not set'))

@@ -183,3 +183,63 @@ def cors(inv):
     for s, cfg in _configs(inv):
         if '*' in (p(cfg or {}, 'cors.allowedOrigins') or []):
             yield Finding(s['id'], "%s %s allows CORS requests from any origin" % (_kind(s), label(s)))
+
+
+AUTH = '/config/authsettingsV2?api-version=2022-03-01'
+
+
+@check(id='azure-cspm-appservice-009', service='App Service', rating=1,
+       title='App Service built-in authentication is not used',
+       description='App Service authentication is turned off for the web app. The app may have its own sign-in, which cannot be seen from Azure. Function apps are not included.',
+       rationale='Without authentication in front of the app, everything depends on the application code checking each request.',
+       remediation='Check that the app has its own sign-in or is meant to be public, and accept the finding if so. Otherwise add Microsoft Entra ID as identity provider under Settings > Authentication.',
+       references=['https://learn.microsoft.com/azure/app-service/overview-authentication-authorization', BASELINE],
+       mcsb=['IM-1'])
+def app_auth(inv):
+    sites = [s for s in _sites(inv) if 'functionapp' not in low(s.get('kind'))]
+    for s, body in inv.children(sites, AUTH):
+        if not is_true(p(body or {}, 'platform.enabled')):
+            yield Finding(s['id'], "Web app %s does not use App Service authentication" % label(s))
+
+
+@check(id='azure-cspm-appservice-010', service='App Service', rating=4,
+       title='App identity has a privileged role over the whole subscription',
+       description='The managed identity of a web app or function app holds Owner, Contributor, User Access Administrator or Role Based Access Control Administrator on the subscription or a management group.',
+       rationale='Anyone who can run code in the app, for example through a vulnerability, can use its identity to take over the subscription.',
+       remediation='Replace the assignment with a role that only allows what the app needs, on the resources it uses.',
+       references=['https://learn.microsoft.com/azure/app-service/overview-managed-identity',
+                   'https://learn.microsoft.com/azure/role-based-access-control/best-practices'],
+       mcsb=['PA-7'])
+def app_identity_privileged(inv):
+    from .cyclecloud import _broad_roles
+    for s in _sites(inv):
+        for ident, role, scope in _broad_roles(inv, s):
+            yield Finding(s['id'], "%s %s: managed identity %s holds %s at scope %s" % (_kind(s), label(s), ident, role, scope))
+
+
+def _open_to_all(site, cfg):
+    if low(p(site, 'publicNetworkAccess') or p(cfg, 'publicNetworkAccess') or 'Enabled') == 'disabled':
+        return False
+    if p(site, 'hostingEnvironmentProfile.id'):
+        return False     # App Service Environment: exposure depends on the environment's network
+    if low(p(cfg, 'ipSecurityRestrictionsDefaultAction')) == 'deny':
+        return False
+    rules = p(cfg, 'ipSecurityRestrictions') or []
+    everyone = ('any', '0.0.0.0/0')
+    # adding any allow rule makes Azure deny everything else
+    limited = [r for r in rules if low(r.get('action') or 'Allow') == 'allow' and low(r.get('ipAddress')) not in everyone]
+    return not limited or any(low(r.get('action') or 'Allow') == 'allow' and low(r.get('ipAddress')) == '0.0.0.0/0' for r in rules)
+
+
+@check(id='azure-cspm-appservice-011', service='App Service', rating=2,
+       title='Function app is reachable from all networks',
+       description='Public network access to the function app is enabled without access restrictions.',
+       rationale='Functions are often internal back ends protected only by a key. Limiting the networks that can reach them reduces the effect of a leaked key or a vulnerable function.',
+       remediation='Allow only the required networks or front end (Networking > Access restrictions), or disable public network access and use a private endpoint. Accept the finding for functions that serve the public.',
+       references=['https://learn.microsoft.com/azure/azure-functions/functions-networking-options',
+                   'https://learn.microsoft.com/azure/app-service/overview-access-restrictions'],
+       mcsb=['NS-2'])
+def function_public(inv):
+    for s, cfg in _configs(inv):
+        if 'functionapp' in low(s.get('kind')) and _open_to_all(s, cfg or {}):
+            yield Finding(s['id'], "Function app %s accepts connections from all networks" % label(s))

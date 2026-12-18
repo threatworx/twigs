@@ -67,6 +67,14 @@ gets host-level assessment only:
     paid ESU are over, MEDIUM inside an ESU window, LOW within 90 days of
     EOL, one level lower when a distribution build marker suggests backports
     (--no_eol_check to disable)
+  - post-quantum cryptography readiness (pqc.py): per TLS port, hand-built
+    TLS 1.3 ClientHellos detect hybrid ML-KEM key exchange support and
+    preference (X25519MLKEM768 etc., plus the obsolete Kyber draft group)
+    without completing a handshake; SSH key exchange from nmap's
+    ssh2-enum-algos (mlkem768x25519 / sntrup761x25519); certificates with
+    RSA / ECDSA keys valid beyond NIST IR 8547's 2030 / 2035 dates. LOW when
+    missing (not exploitable today), INFO when supported; PQC_KEX:<group>
+    asset tags (--no_pqc_check to disable)
   - per-host content discovery from the Wayback Machine CDX index: real
     historically-archived URLs, filtered to security-relevant paths/params,
     with a bounded live-reachability probe of the interesting ones
@@ -238,6 +246,7 @@ from .ssl_checks import check_ssl, check_ssl_vulnerabilities
 from .tech_stack import check_tech_stack
 from .version_probe import probe_product_versions, check_php2shell
 from .eol_check import check_eol
+from .pqc import check_pqc, readiness_summary
 from .content_discovery import check_content_discovery
 from .reverse_ip import check_reverse_ip
 from .reverse_whois import check_reverse_whois
@@ -374,6 +383,10 @@ def build_host_asset(args, hostname, owner, is_primary, nmap_cache):
         _stage(hostname, "SSL/TLS named-vulnerability scan (testssl.sh)")
         asset_data['config_issues'].extend(check_ssl_vulnerabilities(
             hostname, host_result, asset_id, getattr(args, 'ssl_audit_timeout', 60)))
+
+    if not getattr(args, 'no_pqc_check', False):
+        _stage(hostname, "post-quantum cryptography readiness (TLS / SSH key exchange, certificates)")
+        asset_data['config_issues'].extend(check_pqc(hostname, host_result, asset_data['tags'], asset_id, args))
 
     if not getattr(args, 'no_tls_fingerprint', False):
         _stage(hostname, "TLS stack fingerprinting (infrastructure correlation)")
@@ -943,6 +956,9 @@ def _get_inventory(args, sink=None):
     if len(assets) == 1 and not primary_asset['products'] and not primary_asset['config_issues']:
         logging.warning("Nothing to report for: %s", primary_host)
         return None
+
+    if not getattr(args, 'no_pqc_check', False):
+        readiness_summary(assets)
 
     if not getattr(args, 'no_kev_epss', False):
         _stage(primary_host, "KEV / EPSS exploitation enrichment + risk-ranking")

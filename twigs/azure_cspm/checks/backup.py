@@ -56,3 +56,37 @@ def cross_region_restore(inv):
         if low(p(v, 'redundancySettings.standardTierStorageRedundancy')) == 'georedundant' and \
                 low(p(v, 'redundancySettings.crossRegionRestore')) != 'enabled':
             yield Finding(v['id'], "Recovery Services vault %s has cross region restore disabled" % label(v))
+
+
+POLICIES = '/backupPolicies?api-version=2023-04-01'
+MIN_RETENTION_DAYS = 30
+DAYS = {'days': 1, 'weeks': 7, 'months': 30, 'years': 365}
+
+
+def _longest_retention(obj):
+    """Longest retention (days) anywhere in a backup policy, whatever the workload type."""
+    best = 0
+    if isinstance(obj, dict):
+        d = obj.get('retentionDuration')
+        if isinstance(d, dict) and d.get('count'):
+            best = int(d['count']) * DAYS.get(low(d.get('durationType')), 0)
+        obj = obj.values()
+    if isinstance(obj, (list, type({}.values()))):
+        best = max([best] + [_longest_retention(x) for x in obj])
+    return best
+
+
+@check(id='azure-cspm-backup-004', service='Backup', rating=2,
+       title='Backups are kept for less than %d days' % MIN_RETENTION_DAYS,
+       description='A backup policy that protects at least one item in the Recovery Services vault keeps no recovery point for %d days or longer.' % MIN_RETENTION_DAYS,
+       rationale='Ransomware and data corruption often stay unnoticed for weeks. By then, all short-lived backups may already contain the damage.',
+       remediation='Increase the daily retention of the policy, or add weekly or monthly recovery points.',
+       references=['https://learn.microsoft.com/azure/backup/backup-architecture', BASELINE],
+       mcsb=['BR-1'])
+def backup_retention(inv):
+    for v, policies in inv.child_lists(inv.resources(RSV), POLICIES):
+        for pol in policies:
+            days = _longest_retention(pol.get('properties'))
+            if p(pol, 'protectedItemsCount') and 0 < days < MIN_RETENTION_DAYS:
+                yield Finding(v['id'], "Recovery Services vault %s: policy %s keeps backups for at most %d days (%s protected item(s))"
+                              % (label(v), pol.get('name'), days, p(pol, 'protectedItemsCount')))

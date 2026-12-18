@@ -6,9 +6,19 @@ asset per Microsoft Entra tenant for tenant-wide identity findings (asset id = t
 import logging
 from collections import OrderedDict
 
+from .cis import BENCHMARK, mapping
 from .core import CHECKS, SEVERITY, low
+from .standards_data import CONTROLS
 
 ISSUE_TYPE = 'Azure CSPM'
+
+
+def _controls(chk):
+    """One line per standard with the controls that relate to the check."""
+    lines = ["Microsoft cloud security benchmark: %s" % ', '.join(chk.mcsb)]
+    if mapping(chk.id):
+        lines.append("%s: %s" % (BENCHMARK, mapping(chk.id)))
+    return lines + ["%s: %s" % item for item in CONTROLS.get(chk.id, {}).items()]
 
 
 def _details(chk, findings, scope_line):
@@ -16,13 +26,12 @@ def _details(chk, findings, scope_line):
     d += scope_line + "\n\n"
     d += "Resource: %s\n\n" % findings[0].resource_id
     d += "Description: %s\n\n" % chk.description
+    d += "Related controls:\n%s\n\n" % '\n'.join(_controls(chk))
     d += "Rationale: %s\n\n" % chk.rationale
     d += "Findings:\n%s\n\n" % '\n'.join(sorted(set(f.details for f in findings)))
     d += "Remediation: %s\n\n" % chk.remediation
     if chk.references:
         d += "References:\n%s\n\n" % '\n'.join(chk.references)
-    if chk.mcsb:
-        d += "Microsoft cloud security benchmark: %s\n\n" % ', '.join(chk.mcsb)
     d += "Severity: %s\n" % SEVERITY[chk.rating]
     return d
 

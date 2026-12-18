@@ -24,6 +24,8 @@ with warnings.catch_warnings():
 from . import utils
 from . import plugin_processor
 from . import shadow_ai
+from . import ssh_audit_json
+from . import pqc_host
 from .host_benchmark import host_benchmark as host_benchmark
 
 def check_host_up(host):
@@ -391,6 +393,15 @@ def discover_hosts(args, hosts):
                     else:
                         asset['config_issues'].extend(host_bm_issues)
 
+            if not getattr(args, 'no_pqc_check', False):
+                pqc_issues = pqc_host.run_pqc_checks(args, host, asset['id'])
+                if pqc_issues:
+                    asset['tags'].append('PQC Check')
+                    asset.setdefault('config_issues', [])
+                    if asset['config_issues'] is None:
+                        asset['config_issues'] = []
+                    asset['config_issues'].extend(pqc_issues)
+
             if getattr(args, 'shadow_ai', False):
                 try:
                     sa_issues, sa_products, sa_tags = shadow_ai.run_scan(args, host, asset['id'], asset['type'])
@@ -485,110 +496,20 @@ def discover_host(args, host):
     return asset_data
 
 def run_ssh_audit(args, assetid, ip):
+    """Audits the SSH server on ip:22 with the ssh-audit package (>= 3.3.0,
+    JSON output), including the post-quantum key exchange verdict. If the
+    package is not installed, logs an error and runs no SSH checks."""
+    if not ssh_audit_json.available():
+        logging.error("ssh-audit (>= %s) is not installed - skipping ssh audit for [%s]. Install it with: pip install 'ssh-audit>=%s'",
+                      ssh_audit_json.MIN_VERSION, ip, ssh_audit_json.MIN_VERSION)
+        return []
     logging.info("Running ssh audit for "+ip)
-    issue_list = []
-    python_cmd = "python3"
-    if sys.version_info.major < 3:
-        python_cmd = "python"
-    SSH_AUDIT_PATH = python_cmd + " " + os.path.dirname(os.path.realpath(__file__)) + '/ssh-audit.py'
-    audit_out = ''
-    try:
-        cmd = SSH_AUDIT_PATH + ' -nv ' +ip
-        cmdarr = [cmd]
-        dev_null_device = open(os.devnull, "w")
-        audit_out = subprocess.check_output(cmdarr, stderr=dev_null_device, shell=True)
-        audit_out = audit_out.decode(args.encoding)
-        dev_null_device.close()
-    except subprocess.CalledProcessError as e:
-        logging.error("Error running ssh audit: %s" % str(e))
-        #logging.error(traceback.format_exc())
-        return issue_list
-    key_issues = {}
-    recs = {}
-    for l in audit_out.splitlines():
-        if l.strip() == '':
-            continue
-        logging.debug("output line: %s" % l)
-        larr = l.split()
-        rtype = larr[0].strip()
-        if rtype not in ['(cve)','(kex)','(key)','(enc)','(mac)','(rec)']:
-            continue
-        if ' [info] ' in l:
-            continue
-        if rtype == '(cve)':
-            issue = { }
-            issue['twc_id'] = 'ssh-audit: '+larr[1]
-            title = l.split('CVSSv2:')[1].split(')')[1]
-            cvss_score = l.split('CVSSv2:')[1].split(')')[0]
-            issue['twc_title'] = 'ssh-audit: '+ larr[1]
-            issue['details'] = larr[1]+'\n'+title+'\nCVSS Score '+cvss_score 
-            issue['rating'] = utils.get_rating(cvss_score)
-            issue['asset_id'] = assetid
-            issue['object_id'] = ip
-            issue['object_meta'] = ''
-            issue['type'] = 'SSH'
-            issue_list.append(issue)
-        elif rtype in ['(kex)','(key)','(enc)','(mac)']:
-            algo = larr[1]
-            if algo not in key_issues:
-                key_issues[algo] = {}
-                key_issues[algo]['type'] = larr[0].replace('(','').replace(')','')
-                if '--' in l:
-                    rating = l.split('--')[1].split()[0]
-                    detail = l.split('--')[1].split(']')[1].strip()
-                elif '`-' in l:
-                    rating = l.split('`-')[1].split()[0]
-                    detail = l.split('`-')[1].split(']')[1].strip()
-                else:
-                    continue
-                if rating == '[fail]':
-                    rating = '4'
-                else:
-                    rating = '3'
-                key_issues[algo]['rating'] = rating 
-                title = ""
-                if rtype == '(kex)':
-                    title = 'ssh-audit: Unsafe key exchange - '+algo
-                elif rtype == '(key)':
-                    title = 'ssh-audit: Unsafe key - '+algo
-                elif rtype == '(mac)':
-                    title = 'ssh-audit: Unsafe mac algorithm - '+algo
-                elif rtype == '(enc)':
-                    title = 'ssh-audit: Unsafe encryption - '+algo
-                key_issues[algo]['title'] = title 
-                key_issues[algo]['details'] = detail 
-            else:
-                if '--' in l:
-                    detail = l.split('--')[1].split(']')[1].strip()
-                else:
-                    detail = l.split('`-')[1].split(']')[1].strip()
-                if 'details' in key_issues[algo]:
-                    key_issues[algo]['details'] = key_issues[algo]['details'] + '\n'+ detail
-                else:
-                    key_issues[algo]['details'] = detail
-        elif rtype == '(rec)':
-            algo = larr[1][1:]
-            if algo not in key_issues:
-                key_issues[algo] = {}
-                key_issues[algo]['details'] = ''
-            reco = 'Recommendation: '+l.split('--')[1].strip()
-            key_issues[algo]['details'] = key_issues[algo]['details'] + '\n'+ reco 
-    for k in key_issues:
-        if 'type' not in key_issues[k] or 'title' not in key_issues[k]:
-            continue
-        issue = {}
-        issue['twc_id'] = 'ssh-audit-'+key_issues[k]['type'] + '-' + k 
-        issue['twc_title'] = key_issues[k]['title']
-        issue['details'] = key_issues[k]['details']
-        issue['rating'] = key_issues[k]['rating']
-        issue['object_id'] = k
-        issue['asset_id'] = assetid
-        issue['object_meta'] = '' 
-        issue['type'] = 'SSH'
-        issue_list.append(issue)
-
+    data = ssh_audit_json.run(ip)
+    if data is None:
+        return []
+    issues = ssh_audit_json.issues_from_json(data, assetid, ip)
     logging.info("ssh audit completed "+ip)
-    return issue_list
+    return issues
 
 def get_inventory(args):
     return discover(args)

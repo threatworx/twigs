@@ -41,6 +41,8 @@ requirements = [
     'pefile', 'paramiko', 'cryptography', 'toml', 'scp', 'pyyaml', 'psutil',
     'oci-cli', 'pytz', 'pywinrm', 'trustmodel', 'dnspython', 'dnstwist',
     'tldextract', 'builtwith', 'beautifulsoup4', 'mmh3',
+    # ssh audit relies on 3.3.0+ (JSON output, --skip-rate-test, ML-KEM kex names)
+    'ssh-audit>=3.3.0',
     # pyvmomi 9.x requires Python 3.10+ but does not declare it, so pip would
     # install it on older Pythons where it fails to import.
     'pyvmomi<9; python_version<"3.10"',

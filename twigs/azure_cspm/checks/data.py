@@ -127,3 +127,50 @@ def apim_min_api(inv):
         v = p(s, 'apiVersionConstraint.minApiVersion')
         if not v or v < '2019-12-01':
             yield Finding(s['id'], "API Management %s has minApiVersion=%s" % (label(s), v or 'not set'))
+
+
+APIM_API = '?api-version=2022-08-01'
+
+
+@check(id='azure-cspm-apim-003', service='API Management', rating=3,
+       title='API Management does not validate backend certificates',
+       description='A backend is configured to skip validation of the certificate chain or the certificate name.',
+       rationale='Without validation, the gateway cannot tell the real backend from an attacker in between, who can then read and change API traffic and credentials.',
+       remediation='Turn on "Validate certificate chain" and "Validate certificate name" for the backend. For private certificate authorities, upload the CA certificate to API Management.',
+       references=['https://learn.microsoft.com/azure/api-management/backends'],
+       mcsb=['DP-3', 'IM-4'])
+def apim_backends(inv):
+    for s, items in inv.child_lists(inv.resources(APIM), '/backends' + APIM_API):
+        bad = [b.get('name') for b in items if p(b, 'tls.validateCertificateChain') is False or p(b, 'tls.validateCertificateName') is False]
+        if bad:
+            yield Finding(s['id'], "API Management %s skips certificate validation for backend(s): %s" % (label(s), ', '.join(sorted(map(str, bad)))))
+
+
+@check(id='azure-cspm-apim-004', service='API Management', rating=2,
+       title='API Management secrets are not stored in Key Vault',
+       description='A secret named value is stored in API Management itself instead of being a reference to Key Vault.',
+       rationale='Secrets kept in API Management are not rotated centrally, and reads of them are not audited the way Key Vault access is.',
+       remediation='Store the secret in Key Vault and change the named value to a Key Vault reference that uses the managed identity of the service.',
+       references=['https://learn.microsoft.com/azure/api-management/api-management-howto-properties'],
+       mcsb=['IM-8'])
+def apim_named_values(inv):
+    for s, items in inv.child_lists(inv.resources(APIM), '/namedValues' + APIM_API):
+        bad = [p(v, 'displayName') or v.get('name') for v in items if is_true(p(v, 'secret')) and not p(v, 'keyVault.secretIdentifier')]
+        bad = [b for b in bad if not low(b).startswith('logger-credentials')]   # created by the platform for loggers
+        if bad:
+            yield Finding(s['id'], "API Management %s holds secret named value(s) outside Key Vault: %s" % (label(s), ', '.join(sorted(map(str, bad)))))
+
+
+@check(id='azure-cspm-apim-005', service='API Management', rating=2,
+       title='API Management subscription gives access to all APIs',
+       description='An active API Management subscription is scoped to all APIs instead of one product or API. The built-in all-access subscription is not reported.',
+       rationale='One leaked subscription key then opens every API, including those added later.',
+       remediation='Replace it with subscriptions scoped to the product or API each client needs, then cancel the broad one.',
+       references=['https://learn.microsoft.com/azure/api-management/api-management-subscriptions'],
+       mcsb=['PA-7'])
+def apim_subscriptions(inv):
+    for s, items in inv.child_lists(inv.resources(APIM), '/subscriptions' + APIM_API):
+        bad = [p(x, 'displayName') or x.get('name') for x in items
+               if low(p(x, 'state')) == 'active' and low(p(x, 'scope')).rstrip('/').endswith('/apis')]
+        if bad:
+            yield Finding(s['id'], "API Management %s: subscription(s) for all APIs: %s" % (label(s), ', '.join(sorted(map(str, bad)))))

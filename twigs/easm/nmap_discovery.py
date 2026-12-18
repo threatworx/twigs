@@ -10,6 +10,7 @@ from xml.dom.minidom import parseString
 
 from .constants import RISKY_PORTS, TLS_PORT_HINTS, RATING_INFO, ISSUE_TYPE_PORTS
 from .util import _is_ipv6, _add_product, _new_issue
+from .pqc import parse_ssh_kex
 
 NMAP = shutil.which('nmap')
 
@@ -31,8 +32,11 @@ def _build_nmap_cmd(args, target, extra_ports=None):
     # http-ntlm-info is not in the 'default' category; it (like the default
     # rdp/ms-sql/smtp/... -ntlm-info scripts) discloses the exact Windows
     # build (Product_Version), used by the EOL check.
+    # ssh2-enum-algos (safe, discovery) lists the SSH server's key exchange
+    # algorithms, used by the post-quantum check (pqc.py).
     scripts = ['default', 'ssl-cert', 'ssl-enum-ciphers', 'http-title', 'http-headers',
-               'http-server-header', 'http-generator', 'banner', 'dns-nsid', 'http-ntlm-info']
+               'http-server-header', 'http-generator', 'banner', 'dns-nsid', 'http-ntlm-info',
+               'ssh2-enum-algos']
 
     if getattr(args, 'full_port_scan', False):
         port_flag = ' -p-'
@@ -198,6 +202,7 @@ def parse_nmap_xml(xml_out):
                 'port': portid, 'protocol': protocol, 'service': svc_name,
                 'product': svc_product, 'version': svc_version, 'extrainfo': svc_extra,
                 'title': title, 'banner': banner,
+                'ssh_kex': parse_ssh_kex(_script_output(port_elem, 'ssh2-enum-algos')),
             })
 
         osfamily = _best_osfamily(host_elem) or 'Other'

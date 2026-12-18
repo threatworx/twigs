@@ -42,6 +42,7 @@ ISSUE_TYPE_HTTP_HEADERS = 'HTTP Security Headers'
 ISSUE_TYPE_CREDENTIAL_LEAK = 'Credential Leak'
 ISSUE_TYPE_SHADOW_AI = 'Shadow AI'
 ISSUE_TYPE_EOL = 'End of Life'
+ISSUE_TYPE_PQC = 'Post-Quantum Cryptography'
 
 RATING_INFO = '1'
 RATING_LOW = '2'

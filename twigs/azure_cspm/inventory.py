@@ -4,6 +4,7 @@ Resources come from Azure Resource Graph (one query per resource type, covering
 every subscription of the tenant). Settings that Resource Graph does not return
 are read with ARM REST (batched) or Microsoft Graph and cached here as well.
 """
+import json
 import logging
 
 from .az import AzError
@@ -15,6 +16,11 @@ _PROJECT_MIN = "project id, name, type, subscriptionId, resourceGroup, propertie
 # Resource types fetched together in a single Resource Graph query per tenant. Types not listed
 # here still work; they are fetched with their own query.
 PREFETCH_TYPES = (
+    'microsoft.app/containerapps', 'microsoft.app/managedenvironments', 'microsoft.appconfiguration/configurationstores',
+    'microsoft.automation/automationaccounts', 'microsoft.batch/batchaccounts', 'microsoft.devices/iothubs',
+    'microsoft.logic/workflows', 'microsoft.network/virtualnetworkgateways', 'microsoft.network/vpnserverconfigurations',
+    'microsoft.servicefabric/clusters', 'microsoft.servicefabric/managedclusters',
+    'microsoft.signalrservice/signalr', 'microsoft.signalrservice/webpubsub',
     'microsoft.apimanagement/service', 'microsoft.cache/redis', 'microsoft.cdn/profiles',
     'microsoft.cognitiveservices/accounts', 'microsoft.compute/disks', 'microsoft.compute/virtualmachines',
     'microsoft.compute/virtualmachinescalesets', 'microsoft.containerregistry/registries',
@@ -126,6 +132,19 @@ class Inventory(object):
     def get(self, path):
         return self._cached(('rest', path), lambda: self.az.rest('get', path))
 
+    def get_optional(self, path):
+        """Like get(), but None if the object does not exist (404). Other failures raise NotEvaluated."""
+        try:
+            return self.get(path)
+        except NotEvaluated:
+            if getattr(self._cache[('rest', path)][1], 'kind', '') == 'notfound':
+                return None
+            raise
+
+    def post(self, path, body):
+        """Read-only POST, such as a Cost Management query."""
+        return self._cached(('post', path, json.dumps(body, sort_keys=True)), lambda: self.az.rest('post', path, body))
+
     def get_list(self, path):
         return self._cached(('list', path), lambda: self.az.rest_list(path))
 
@@ -163,6 +182,20 @@ class Inventory(object):
             self.skip("%s: %s" % (r.get('name') or r.get('id'), str(err)))
         if len(failures) > 20:
             self.skip("... and %d more resources" % (len(failures) - 20))
+        return out
+
+    def child_lists(self, resources, suffix):
+        """children() for collections: [(resource, all items)], following nextLink."""
+        out = []
+        for r, body in self.children(resources, suffix):
+            items = list((body or {}).get('value') or [])
+            link = (body or {}).get('nextLink')
+            if link:
+                try:
+                    items += self.get_list(link)
+                except NotEvaluated as e:
+                    self.skip("%s: list is incomplete: %s" % (r.get('name') or r.get('id'), str(e)))
+            out.append((r, items))
         return out
 
     # ------------------------------------------------------------------

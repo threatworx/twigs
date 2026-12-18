@@ -1,5 +1,7 @@
 """Network checks: effective Internet exposure, NSGs, Network Watcher, flow logs, DDoS, WAF, TLS policy."""
-from ..core import check, Finding, p, g, low, is_true, label, sub_of, name_of
+import re
+
+from ..core import check, Finding, NotEvaluated, p, g, low, is_true, label, sub_of, name_of
 
 BASELINE = 'https://learn.microsoft.com/security/benchmark/azure/baselines/virtual-network-security-baseline'
 INTERNET_SOURCES = ('*', '0.0.0.0/0', '0.0.0.0', 'internet', 'any', '::/0')
@@ -388,3 +390,139 @@ def firewall_threat_intel(inv):
     for pol in inv.resources('microsoft.network/firewallpolicies'):
         if low(p(pol, 'threatIntelMode')) == 'off':
             yield Finding(pol['id'], "%s has threatIntelMode=Off" % label(pol))
+
+
+# --------------------------------------------------------------------------
+# Front Door WAF
+# --------------------------------------------------------------------------
+AFD_API = '?api-version=2025-06-01'
+
+
+@check(id='azure-cspm-network-014', service='Network', rating=3,
+       title='Front Door endpoint without a web application firewall',
+       description='A domain served by Azure Front Door (Standard, Premium or classic) has no WAF policy associated with it.',
+       rationale='Front Door endpoints are public by design. Without a WAF, common web attacks go straight to the application, and an unprotected default domain can be used to get around a WAF on the custom domain.',
+       remediation='Add a security policy that associates a WAF policy in Prevention mode with every domain of the profile. Disable the default domain on routes that only need a custom domain.',
+       references=['https://learn.microsoft.com/azure/web-application-firewall/afds/afds-overview', BASELINE],
+       mcsb=['NS-6'])
+def frontdoor_waf(inv):
+    for fd in inv.resources('microsoft.network/frontdoors'):
+        if low(p(fd, 'enabledState')) == 'disabled':
+            continue
+        bare = [g(e, 'properties.hostName') or e.get('name') for e in p(fd, 'frontendEndpoints') or []
+                if not g(e, 'properties.webApplicationFirewallPolicyLink.id')]
+        if bare:
+            yield Finding(fd['id'], "Front Door (classic) %s: no WAF on %s" % (label(fd), ', '.join(str(b) for b in bare)))
+
+    profiles = [c for c in inv.resources('microsoft.cdn/profiles') if 'frontdoor' in low(g(c, 'sku.name'))]
+    if not profiles:
+        return
+    policies = dict((low(r['id']), v) for r, v in inv.child_lists(profiles, '/securityPolicies' + AFD_API))
+    domains = dict((low(r['id']), v) for r, v in inv.child_lists(profiles, '/customDomains' + AFD_API))
+    endpoints = dict((low(r['id']), v) for r, v in inv.child_lists(profiles, '/afdEndpoints' + AFD_API))
+    active = [e for v in endpoints.values() for e in v if low(p(e, 'enabledState') or 'Enabled') == 'enabled']
+    # the *.azurefd.net name only answers when a route links to the default domain
+    served = set(low(e['id']) for e, routes in inv.child_lists(active, '/routes' + AFD_API)
+                 if any(low(p(r, 'enabledState') or 'Enabled') == 'enabled' and low(p(r, 'linkToDefaultDomain')) == 'enabled' for r in routes))
+    for prof in profiles:
+        pid = low(prof['id'])
+        if pid not in policies or pid not in domains or pid not in endpoints:
+            continue   # unreadable: already recorded as partially evaluated
+        covered = set()
+        for pol in policies[pid]:
+            for assoc in p(pol, 'parameters.associations') or []:
+                covered.update(low(d.get('id')) for d in assoc.get('domains') or [])
+        bare = [p(e, 'hostName') or e.get('name') for e in endpoints[pid] if low(e['id']) in served and low(e['id']) not in covered]
+        bare += [p(d, 'hostName') or d.get('name') for d in domains[pid] if low(d['id']) not in covered]
+        if bare:
+            yield Finding(prof['id'], "Front Door %s: no WAF on %s" % (label(prof), ', '.join(str(b) for b in bare)))
+
+
+@check(id='azure-cspm-network-015', service='Network', rating=2,
+       title='VM network interface has IP forwarding enabled',
+       description='IP forwarding is enabled on a network interface attached to a VM, so the VM can receive and send traffic that is not addressed to it.',
+       rationale='Only routers and network appliances need this. On any other VM it lets an attacker relay or intercept traffic between networks.',
+       remediation='az network nic update -n <nic> -g <rg> --ip-forwarding false. Accept the finding for firewalls, routers and other network appliances.',
+       references=['https://learn.microsoft.com/azure/virtual-network/virtual-network-network-interface', BASELINE],
+       mcsb=['NS-3'])
+def ip_forwarding(inv):
+    from .compute import _managed_elsewhere
+    for nic in _net(inv).nics:
+        vm = p(nic, 'virtualMachine.id')
+        if vm and is_true(p(nic, 'enableIPForwarding')) and not _managed_elsewhere(nic):
+            yield Finding(nic['id'], "%s on VM %s forwards IP traffic" % (label(nic), name_of(vm)))
+
+
+@check(id='azure-cspm-network-016', service='Network', rating=3,
+       title='Point-to-site VPN accepts users without Microsoft Entra ID',
+       description='The point-to-site configuration of a VPN gateway or Virtual WAN allows certificate or RADIUS authentication.',
+       rationale='Client certificates can be copied to other machines and do not stop working when someone leaves. Microsoft Entra ID adds multifactor authentication, Conditional Access and central revocation.',
+       remediation='Configure point-to-site for Microsoft Entra ID authentication (OpenVPN protocol), move users, then remove the certificate and RADIUS options. If RADIUS already enforces MFA, the finding can be accepted.',
+       references=['https://learn.microsoft.com/azure/vpn-gateway/point-to-site-entra-gateway', BASELINE],
+       mcsb=['IM-1', 'IM-6'])
+def vpn_auth(inv):
+    found = []
+    for gw in inv.resources('microsoft.network/virtualnetworkgateways'):
+        cfg = p(gw, 'vpnClientConfiguration') or {}
+        if g(cfg, 'vpnClientAddressPool.addressPrefixes'):   # point-to-site is configured
+            found.append((gw, cfg.get('vpnAuthenticationTypes') or ['Certificate']))
+    for conf in inv.resources('microsoft.network/vpnserverconfigurations'):
+        found.append((conf, p(conf, 'vpnAuthenticationTypes') or []))
+    for r, types in found:
+        other = [t for t in types if low(t) != 'aad']
+        if other:
+            yield Finding(r['id'], "%s allows point-to-site authentication with: %s" % (label(r), ', '.join(other)))
+
+
+JIT = '/subscriptions/{sub}/providers/Microsoft.Security/jitNetworkAccessPolicies?api-version=2020-01-01'
+PRIVATE_SOURCES = re.compile(r'^(virtualnetwork$|azureloadbalancer$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)')
+
+
+def allows_external(nsg, port):
+    """An inbound allow rule opens the port to some public source (any range, not only the whole Internet)."""
+    for r in flat_rules(nsg):
+        if low(r.get('direction')) != 'inbound' or low(r.get('access')) != 'allow' or low(r.get('protocol') or '*') not in ('*', 'tcp'):
+            continue
+        ports = [r.get('destinationPortRange')] + list(r.get('destinationPortRanges') or [])
+        srcs = [r.get('sourceAddressPrefix')] + list(r.get('sourceAddressPrefixes') or [])
+        if any(x is not None and _port_in(port, x) for x in ports) and any(s and not PRIVATE_SOURCES.match(low(s)) for s in srcs):
+            return True
+    return False
+
+
+@check(id='azure-cspm-network-017', service='Network', rating=2,
+       title='VM management ports stay open without just-in-time access',
+       description='A VM with a public IP permanently allows SSH or RDP from selected public addresses, and just-in-time access is not used although Defender for Servers is enabled. VMs open to the whole Internet are reported by azure-cspm-network-001 instead.',
+       rationale='Allowed address ranges tend to grow and go stale. Just-in-time access keeps the ports closed and opens them for a limited time, with a record of who asked.',
+       remediation='Enable just-in-time VM access for the VM in Defender for Cloud (needs Defender for Servers Plan 2), or use Azure Bastion and remove the rule.',
+       references=['https://learn.microsoft.com/azure/defender-for-cloud/just-in-time-access-usage', BASELINE],
+       mcsb=['PA-2', 'NS-1'])
+def jit_access(inv):
+    from .defender import _pricings
+    net = _net(inv)
+    internet = set(low(t) for t, _, _ in net.exposures(inv, list(MGMT_PORTS)))
+    by_sub = {}
+    for nic in net.nics:
+        vm = p(nic, 'virtualMachine.id')
+        if not vm or low(vm) in internet:
+            continue
+        for ipc in p(nic, 'ipConfigurations') or []:
+            if not g(ipc, 'properties.publicIPAddress.id'):
+                continue
+            nsgs = [net.nsgs.get(low(p(nic, 'networkSecurityGroup.id'))), net.subnet_nsg(g(ipc, 'properties.subnet.id') or '')]
+            nsgs = [n for n in nsgs if n is not None]
+            ports = [x for x in MGMT_PORTS if nsgs and all(allows_external(n, x) for n in nsgs)]
+            if ports:
+                by_sub.setdefault(sub_of(vm), {}).setdefault(low(vm), (vm, set()))[1].update(ports)
+    licensed = []
+    for sub in [s for s in inv.sub_ids if s in by_sub]:
+        try:
+            if low(p(_pricings(inv, sub).get('virtualmachines', {}), 'pricingTier')) == 'standard':
+                licensed.append(sub)   # otherwise azure-cspm-defender-001 applies
+        except NotEvaluated as e:
+            inv.skip("subscription %s: %s" % (inv.sub_name(sub), str(e)))
+    for sub, policies in inv.per_subscription(JIT, licensed):
+        jit = set(low(v.get('id')) for x in policies for v in p(x, 'virtualMachines') or [])
+        for key, (vm, ports) in by_sub[sub].items():
+            if key not in jit:
+                yield Finding(vm, "VM %s: %s permanently allowed from selected public addresses" % (name_of(vm), _ports_text(sorted(ports), MGMT_PORTS)))

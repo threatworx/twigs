@@ -148,3 +148,60 @@ def key_expiration(inv):
             continue
         if not p(sa, 'keyPolicy.keyExpirationPeriodInDays'):
             yield Finding(sa['id'], "%s has no key expiration policy" % label(sa))
+
+
+@check(id='azure-cspm-storage-010', service='Storage', rating=1,
+       title='Blob versioning is not enabled',
+       description='The storage account does not keep earlier versions of blobs when they are changed or deleted. Accounts with a hierarchical namespace are skipped because they do not support versioning.',
+       rationale='Versioning lets you restore data after it was overwritten by mistake or encrypted by ransomware.',
+       remediation='az storage account blob-service-properties update -n <account> -g <rg> --enable-versioning true. Add a lifecycle rule that deletes old versions to limit the cost.',
+       references=['https://learn.microsoft.com/azure/storage/blobs/versioning-overview', BASELINE],
+       mcsb=['BR-1'])
+def blob_versioning(inv):
+    for sa, svc in _blob_services(inv):
+        if not is_true(p(sa, 'isHnsEnabled')) and not is_true(p(svc or {}, 'isVersioningEnabled')):
+            yield Finding(sa['id'], "%s: blob versioning is disabled" % label(sa))
+
+
+FILE_SVC = '/fileServices/default?api-version=2023-01-01'
+FILE_SHARES = '/fileServices/default/shares?api-version=2023-01-01'
+
+
+def _file_services(inv):
+    """[(account, file service settings)] for accounts that contain SMB file shares."""
+    accounts = [sa for sa in _accounts(inv) if low(sa.get('kind')) not in ('blobstorage', 'blockblobstorage')]
+    used = [sa for sa, shares in inv.child_lists(accounts, FILE_SHARES)
+            if any(low(p(s, 'enabledProtocols') or 'SMB') == 'smb' for s in shares)]
+    return inv.children(used, FILE_SVC)
+
+
+@check(id='azure-cspm-storage-011', service='Storage', rating=2,
+       title='File share soft delete is not enabled',
+       description='The storage account contains file shares, and a deleted share cannot be recovered because soft delete for file shares is disabled.',
+       rationale='Deleting a share removes all its files at once. Soft delete allows the share to be restored after a mistake or an attack.',
+       remediation='az storage account file-service-properties update -n <account> -g <rg> --enable-delete-retention true --delete-retention-days 14',
+       references=['https://learn.microsoft.com/azure/storage/files/storage-files-prevent-file-share-deletion', BASELINE],
+       mcsb=['BR-1'])
+def share_soft_delete(inv):
+    for sa, svc in _file_services(inv):
+        if not is_true(p(svc or {}, 'shareDeleteRetentionPolicy.enabled')):
+            yield Finding(sa['id'], "%s: soft delete for file shares is disabled" % label(sa))
+
+
+@check(id='azure-cspm-storage-012', service='Storage', rating=1,
+       title='File shares accept older SMB versions or encryption',
+       description='The storage account contains file shares and accepts SMB versions older than 3.1.1, or SMB channel encryption weaker than AES-256-GCM. Azure accepts all of them unless the settings are changed.',
+       rationale='SMB 3.1.1 protects the connection setup against downgrade attacks, and AES-256-GCM is the strongest encryption offered.',
+       remediation='After checking that all clients support it: az storage account file-service-properties update -n <account> -g <rg> --versions SMB3.1.1 --channel-encryption AES-256-GCM',
+       references=['https://learn.microsoft.com/azure/storage/files/files-smb-protocol', BASELINE],
+       mcsb=['DP-3'])
+def smb_settings(inv):
+    for sa, svc in _file_services(inv):
+        bad = []
+        for prop, name, wanted in (('versions', 'SMB versions', 'smb3.1.1'), ('channelEncryption', 'channel encryption', 'aes-256-gcm')):
+            value = p(svc or {}, 'protocolSettings.smb.' + prop)
+            allowed = [x for x in low(value).split(';') if x]
+            if not allowed or any(x != wanted for x in allowed):
+                bad.append('%s: %s' % (name, value or 'all (default)'))
+        if bad:
+            yield Finding(sa['id'], "%s: %s" % (label(sa), '; '.join(bad)))

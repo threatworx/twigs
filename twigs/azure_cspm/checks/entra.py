@@ -3,6 +3,8 @@
 Require Microsoft Graph application permissions Policy.Read.All and Directory.Read.All
 for the scanning identity. Without them the checks are reported as not evaluated.
 """
+import datetime
+
 from ..core import check, Finding, NotEvaluated, low, parse_time
 
 GLOBAL_ADMIN = '62e90394-69f5-4237-9190-012177145e10'
@@ -20,6 +22,9 @@ MEMBER_GUEST_ROLE = 'a0b1b346-4d3e-4e8b-98f8-753987be4970'
 LEGACY_CONSENT = 'managepermissiongrantsforself.microsoft-user-default-legacy'
 MAX_GLOBAL_ADMINS = 4
 MAX_SECRET_DAYS = 730
+EXPIRY_WARN_DAYS = 30
+INACTIVE_DAYS = 90
+APPLICATIONS = '/v1.0/applications?$select=id,appId,displayName,passwordCredentials,keyCredentials'
 BASELINE = 'https://learn.microsoft.com/entra/fundamentals/configure-security'
 CA_DOC = 'https://learn.microsoft.com/entra/identity/conditional-access/overview'
 
@@ -161,15 +166,15 @@ def _authz(inv):
 
 
 @_tenant_check(id='azure-cspm-entra-006', rating=2,
-               title='Anyone in the organisation, including guests, can invite guests',
-               description='The external collaboration setting allows all users, including guests, to invite guest users.',
+               title='Guest invitations are not limited to administrators',
+               description='The external collaboration setting allows all members, or everyone including guests, to invite guest users.',
                rationale='Unrestricted guest invitation lets external accounts be added to the directory without oversight.',
                remediation='Set guest invite restrictions to "Only users assigned to specific admin roles" or "Member users and users assigned to specific admin roles".',
                references=['https://learn.microsoft.com/entra/external-id/external-collaboration-settings-configure'],
                mcsb=['PA-4'])
 def guest_invites(inv):
     v = _authz(inv).get('allowInvitesFrom')
-    if low(v) == 'everyone':
+    if low(v) in ('everyone', 'adminsguestinvitersandallmembers'):
         yield Finding(_tenant(inv) + '/policies/authorizationPolicy', "allowInvitesFrom=%s" % v, tenant_id=inv.tenant_id)
 
 
@@ -230,8 +235,7 @@ def tenant_creation(inv):
                references=['https://learn.microsoft.com/entra/identity-platform/security-best-practices-for-app-registration'],
                mcsb=['IM-8'])
 def long_secrets(inv):
-    apps = inv.graph_list('/v1.0/applications?$select=id,appId,displayName,passwordCredentials')
-    for app in apps:
+    for app in inv.graph_list(APPLICATIONS):
         bad = []
         for cred in app.get('passwordCredentials') or []:
             start, end = parse_time(cred.get('startDateTime')), parse_time(cred.get('endDateTime'))
@@ -240,3 +244,174 @@ def long_secrets(inv):
         if bad:
             yield Finding('%s/applications/%s' % (_tenant(inv), app.get('appId')),
                           "Application %s (%s): %s" % (app.get('displayName'), app.get('appId'), ', '.join(bad)), tenant_id=inv.tenant_id)
+
+
+@_tenant_check(id='azure-cspm-entra-012', rating=1,
+               title='Application credentials are expired or about to expire',
+               description='An application registration has client secrets or certificates that are past their expiry date or expire within %d days.' % EXPIRY_WARN_DAYS,
+               rationale='Expired credentials no longer work, but they hide which ones are really in use and often point to an abandoned application that should be removed.',
+               remediation='Delete the expired credentials. If the application has no valid credential and is not used, delete the registration.',
+               references=['https://learn.microsoft.com/entra/identity-platform/security-best-practices-for-app-registration'],
+               mcsb=['IM-3'])
+def expired_credentials(inv):
+    now = datetime.datetime.utcnow()
+    for app in inv.graph_list(APPLICATIONS):
+        creds = [('secret', c) for c in app.get('passwordCredentials') or []] + [('certificate', c) for c in app.get('keyCredentials') or []]
+        expired = [(kind, parse_time(c.get('endDateTime'))) for kind, c in creds if parse_time(c.get('endDateTime'))]
+        expired = [(kind, end) for kind, end in expired if end < now + datetime.timedelta(days=EXPIRY_WARN_DAYS)]
+        if expired:
+            yield Finding('%s/applications/%s' % (_tenant(inv), app.get('appId')), "Application %s (%s): %s%s"
+                          % (app.get('displayName'), app.get('appId'), ', '.join('%s %s %s' % (k, 'expired' if e < now else 'expires', e.strftime('%Y-%m-%d')) for k, e in expired),
+                             '; no other valid credential' if len(expired) == len(creds) else ''), tenant_id=inv.tenant_id)
+
+
+GRAPH_SP = "/v1.0/servicePrincipals?$filter=appId%20eq%20%2700000003-0000-0000-c000-000000000000%27&$select=id,appRoles"
+GRAPH_GRANTS = '/v1.0/servicePrincipals/%s/appRoleAssignedTo?$top=999'
+# application permissions that allow taking over the tenant, or reading everyone's mail and files
+POWERFUL = ('rolemanagement.readwrite.directory', 'approleassignment.readwrite.all', 'application.readwrite.all',
+            'directory.readwrite.all', 'group.readwrite.all', 'user.readwrite.all', 'userauthenticationmethod.readwrite.all',
+            'policy.readwrite.conditionalaccess', 'policy.readwrite.permissiongrant', 'domain.readwrite.all',
+            'roleassignmentschedule.readwrite.directory', 'roleeligibilityschedule.readwrite.directory',
+            'mail.read', 'mail.readwrite', 'mail.send', 'files.read.all', 'files.readwrite.all',
+            'sites.read.all', 'sites.readwrite.all', 'sites.fullcontrol.all')
+
+
+@_tenant_check(id='azure-cspm-entra-013', rating=3,
+               title='Application holds powerful Microsoft Graph permissions',
+               description='An application has been granted Microsoft Graph application permissions that could be used to take over the tenant, or to read or send mail and files for every user.',
+               rationale='These permissions work without a signed-in user and without multifactor authentication. Anyone who gets hold of the application credential has the same power.',
+               remediation='Remove permissions the application does not use, replace broad ones with narrower ones (for example Application.ReadWrite.OwnedBy, or mailbox and site scoping) and protect its credentials. Accept the finding for applications that need them.',
+               references=['https://learn.microsoft.com/graph/permissions-reference', 'https://learn.microsoft.com/entra/identity/enterprise-apps/manage-application-permissions'],
+               mcsb=['PA-7', 'IM-3'])
+def powerful_apps(inv):
+    sps = inv.graph_list(GRAPH_SP)
+    if not sps:
+        raise NotEvaluated('the Microsoft Graph service principal is not visible')
+    names = dict((low(r.get('id')), r.get('value')) for r in sps[0].get('appRoles') or [] if low(r.get('value')) in POWERFUL)
+    by_app = {}
+    for a in inv.graph_list(GRAPH_GRANTS % sps[0].get('id')):
+        perm = names.get(low(a.get('appRoleId')))
+        if perm:
+            by_app.setdefault((a.get('principalId'), a.get('principalDisplayName')), set()).add(perm)
+    for (pid, name), perms in sorted(by_app.items(), key=lambda x: str(x[0])):
+        yield Finding('%s/servicePrincipals/%s' % (_tenant(inv), pid), "%s (%s): %s" % (name, pid, ', '.join(sorted(perms))), tenant_id=inv.tenant_id)
+
+
+ROLE_SCHEDULES = '/v1.0/roleManagement/directory/roleAssignmentScheduleInstances?$expand=principal,roleDefinition'
+EMERGENCY_ACCOUNTS = 2
+
+
+@_tenant_check(id='azure-cspm-entra-014', rating=2,
+               title='Privileged directory role is assigned permanently',
+               description='Users or groups hold a privileged Microsoft Entra role permanently instead of activating it when needed through Privileged Identity Management. Up to %d permanent Global Administrators are allowed as emergency access accounts.' % EMERGENCY_ACCOUNTS,
+               rationale='A permanent administrator is an administrator for whoever steals the account. Just-in-time activation limits the time, can require approval and leaves a record.',
+               remediation='In Privileged Identity Management, change the assignments from active to eligible, with multifactor authentication and a justification on activation.',
+               references=['https://learn.microsoft.com/entra/id-governance/privileged-identity-management/pim-configure'],
+               mcsb=['PA-2'],
+               permissions='Microsoft Graph RoleManagement.Read.Directory (application); Microsoft Entra ID P2')
+def permanent_admins(inv):
+    by_role = {}
+    for a in inv.graph_list(ROLE_SCHEDULES):
+        role = low(a.get('roleDefinitionId'))
+        if role not in ADMIN_ROLES or low(a.get('assignmentType')) != 'assigned' or a.get('endDateTime'):
+            continue
+        principal = a.get('principal') or {}
+        if low(principal.get('@odata.type')).endswith('serviceprincipal'):
+            continue   # applications cannot activate roles
+        name = principal.get('userPrincipalName') or principal.get('displayName') or a.get('principalId')
+        by_role.setdefault(role, ((a.get('roleDefinition') or {}).get('displayName') or role, set()))[1].add(str(name))
+    for role, (name, who) in sorted(by_role.items()):
+        if role == GLOBAL_ADMIN and len(who) <= EMERGENCY_ACCOUNTS:
+            continue
+        yield Finding('%s/roles/%s' % (_tenant(inv), role), "%s: %d permanent assignment(s): %s"
+                      % (name, len(who), ', '.join(sorted(who)[:20])), tenant_id=inv.tenant_id)
+
+
+@_tenant_check(id='azure-cspm-entra-015', rating=2,
+               title='Weak sign-in methods are allowed',
+               description='The authentication methods policy allows text messages or voice calls for sign-in verification, or enables no strong method (passkey, Microsoft Authenticator, Windows Hello or certificate).',
+               rationale='Text messages and calls can be intercepted or redirected to another phone, and users can be tricked into giving the code away.',
+               remediation='Enable passkeys (FIDO2) and Microsoft Authenticator, move users to them, then turn off the SMS and voice call methods under Protection > Authentication methods.',
+               references=['https://learn.microsoft.com/entra/identity/authentication/concept-authentication-methods-manage', BASELINE],
+               mcsb=['IM-6'])
+def weak_methods(inv):
+    pol = inv.graph('/v1.0/policies/authenticationMethodsPolicy') or {}
+    on = set(low(m.get('id')) for m in pol.get('authenticationMethodConfigurations') or [] if low(m.get('state')) == 'enabled')
+    problems = ['%s allowed' % name for mid, name in (('sms', 'text messages'), ('voice', 'voice calls')) if mid in on]
+    if not on & set(('fido2', 'microsoftauthenticator', 'x509certificate')):
+        problems.append('no strong method enabled')
+    if problems:
+        yield Finding(_tenant(inv) + '/policies/authenticationMethodsPolicy', '; '.join(problems), tenant_id=inv.tenant_id)
+
+
+USERS = '/v1.0/users?$select=userPrincipalName,accountEnabled,createdDateTime,signInActivity&$top=500'
+REGISTRATIONS = '/v1.0/reports/authenticationMethods/userRegistrationDetails'
+AUDIT_PERMISSION = 'Microsoft Graph AuditLog.Read.All and Directory.Read.All (application); Microsoft Entra ID P1'
+
+
+@_tenant_check(id='azure-cspm-entra-016', rating=2,
+               title='Inactive user accounts are still enabled',
+               description='Enabled user accounts have not signed in for %d days or more, or were created that long ago and never used.' % INACTIVE_DAYS,
+               rationale='Nobody notices when a forgotten account is misused, and it often still has the access of its former owner.',
+               remediation='Disable the accounts, then delete them after a waiting period. Use access reviews or lifecycle workflows to do this regularly. Keep emergency access accounts, and test them.',
+               references=['https://learn.microsoft.com/entra/identity/monitoring-health/howto-manage-inactive-user-accounts', BASELINE],
+               mcsb=['PA-3', 'PA-4'], permissions=AUDIT_PERMISSION)
+def inactive_users(inv):
+    limit = datetime.datetime.utcnow() - datetime.timedelta(days=INACTIVE_DAYS)
+    names = []
+    for u in inv.graph_list(USERS):
+        created = parse_time(u.get('createdDateTime'))
+        if u.get('accountEnabled') is not True or created is None or created > limit:
+            continue
+        seen = [parse_time(v) for k, v in (u.get('signInActivity') or {}).items() if k.endswith('DateTime') and v]
+        if not seen or max(seen) < limit:
+            names.append('%s (%s)' % (u.get('userPrincipalName'), 'last %s' % max(seen).date() if seen else 'never'))
+    if names:
+        yield Finding(_tenant(inv) + '/users/inactive', "%d inactive account(s): %s%s"
+                      % (len(names), ', '.join(sorted(names)[:25]), ' ...' if len(names) > 25 else ''), tenant_id=inv.tenant_id)
+
+
+def _without_mfa(inv, admins):
+    names = sorted(str(u.get('userPrincipalName')) for u in inv.graph_list(REGISTRATIONS)
+                   if u.get('isMfaCapable') is False and bool(u.get('isAdmin')) == admins and low(u.get('userType')) != 'guest')
+    if names:
+        yield Finding('%s/users/%s-without-mfa' % (_tenant(inv), 'admins' if admins else 'members'), "%d %s(s): %s%s"
+                      % (len(names), 'administrator' if admins else 'user', ', '.join(names[:25]), ' ...' if len(names) > 25 else ''),
+                      tenant_id=inv.tenant_id)
+
+
+@_tenant_check(id='azure-cspm-entra-017', rating=4,
+               title='Administrator has not set up multifactor authentication',
+               description='A user with an administrator role has no registered method that can be used for multifactor authentication.',
+               rationale='Even if a policy requires MFA, whoever signs in first with a stolen password can register their own method and take over the administrator account.',
+               remediation='Have the administrators register a passkey or Microsoft Authenticator now, and protect registration of security information with Conditional Access.',
+               references=['https://learn.microsoft.com/entra/identity/authentication/howto-authentication-methods-activity', CA_DOC],
+               mcsb=['IM-6', 'PA-1'], permissions=AUDIT_PERMISSION)
+def admins_without_mfa(inv):
+    return _without_mfa(inv, True)
+
+
+@_tenant_check(id='azure-cspm-entra-018', rating=3,
+               title='Users have not set up multifactor authentication',
+               description='Users without an administrator role have no registered method that can be used for multifactor authentication. Guests are not included.',
+               rationale='These accounts are protected by a password only, or the first person who signs in with the password can register their own method.',
+               remediation='Ask the users to register, for example with a registration campaign, and protect registration of security information with Conditional Access.',
+               references=['https://learn.microsoft.com/entra/identity/authentication/howto-mfa-registration-campaign', CA_DOC],
+               mcsb=['IM-6'], permissions=AUDIT_PERMISSION)
+def users_without_mfa(inv):
+    return _without_mfa(inv, False)
+
+
+DEFAULT_GUEST_ROLE = '10dae51f-b6af-4016-8d66-8c2a99b929b3'
+
+
+@_tenant_check(id='azure-cspm-entra-019', rating=1,
+               title='Guest users can look up other users and groups',
+               description='Guest user access is at the default level, which lets guests see the members of groups they can find and look up other users.',
+               rationale='A compromised guest account can be used to collect names and group memberships for targeted attacks.',
+               remediation='Set guest user access to the most restrictive level, "restricted to properties and memberships of their own directory objects", after checking that guests do not need more for collaboration.',
+               references=['https://learn.microsoft.com/entra/identity/users/users-restrict-guest-permissions', BASELINE],
+               mcsb=['PA-7'])
+def guest_lookup(inv):
+    if low(_authz(inv).get('guestUserRoleId')) == DEFAULT_GUEST_ROLE:
+        yield Finding(_tenant(inv) + '/policies/authorizationPolicy', "Guests have the default directory access", tenant_id=inv.tenant_id)

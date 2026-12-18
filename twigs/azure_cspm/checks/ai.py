@@ -71,3 +71,34 @@ def aml(inv):
         isolated = low(p(w, 'managedNetwork.isolationMode')) in ('allowinternetoutbound', 'allowonlyapprovedoutbound')
         if public and not isolated:
             yield Finding(w['id'], "Machine Learning workspace %s is public without managed network isolation" % label(w))
+
+
+DEPLOYMENTS = '/deployments?api-version=2024-10-01'
+FILTERS = '/raiPolicies?api-version=2024-10-01'
+
+
+@check(id='azure-cspm-ai-005', service='AI', rating=3,
+       title='Chat model deployment does not block jailbreak attempts',
+       description='A chat model deployment uses a custom content filter in which Prompt Shields for jailbreak attacks is off or only annotates. The default Microsoft filters block these attacks.',
+       rationale='Jailbreak prompts make a model ignore its instructions. In an application that gives the model data or tools, this can leak data or trigger unwanted actions.',
+       remediation='In the content filter used by the deployment, set Prompt Shields for jailbreak attacks to "Annotate and block", or use a default filter.',
+       references=['https://learn.microsoft.com/azure/ai-services/openai/concepts/content-filter', BASELINE],
+       mcsb=['PV-1'])
+def prompt_shields(inv):
+    accounts = [r for r in inv.resources(COG) if low(r.get('kind')) in ('openai', 'aiservices')]
+    custom = {}
+    for r, deployments in inv.child_lists(accounts, DEPLOYMENTS):
+        for d in deployments:
+            policy = p(d, 'raiPolicyName')
+            if low(p(d, 'capabilities.chatCompletion')) == 'true' and policy and not low(policy).startswith('microsoft.'):
+                custom.setdefault(r['id'], (r, []))[1].append((d.get('name'), policy))
+    for r, policies in inv.child_lists([r for r, _ in custom.values()], FILTERS):
+        blocking = {}
+        for pol in policies:
+            blocking[low(pol.get('name'))] = any(low(f.get('name')) == 'jailbreak' and is_true(f.get('enabled')) and is_true(f.get('blocking'))
+                                                 for f in p(pol, 'contentFilters') or [])
+        for name, policy in custom[r['id']][1]:
+            if low(policy) not in blocking:
+                inv.skip("%s: content filter %s not found" % (r.get('name'), policy))
+            elif not blocking[low(policy)]:
+                yield Finding(r['id'], "%s: deployment %s uses content filter %s" % (_what(r), name, policy))

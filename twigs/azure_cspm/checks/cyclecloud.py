@@ -16,7 +16,7 @@ from .network import _net
 
 DOCS = 'https://learn.microsoft.com/azure/cyclecloud/'
 IDENTITY_DOC = 'https://learn.microsoft.com/azure/cyclecloud/how-to/managed-identities'
-NETWORK_DOC = 'https://learn.microsoft.com/azure/cyclecloud/concepts/network-security'
+NETWORK_DOC = DOCS   # no dedicated network security page
 STORAGE_DOC = 'https://learn.microsoft.com/azure/cyclecloud/how-to/storage-blobs'
 SERVER_PORTS = {22: 'SSH', 80: 'HTTP', 443: 'HTTPS', 8080: 'web UI', 8443: 'web UI (TLS)', 3389: 'RDP'}
 NODE_PORTS = {22: 'SSH', 3389: 'RDP', 6817: 'slurmctld', 6818: 'slurmd', 6819: 'slurmdbd'}

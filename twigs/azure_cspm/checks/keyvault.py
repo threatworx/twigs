@@ -1,7 +1,7 @@
 """Key Vault checks (control plane via Resource Graph, expiry via the Key Vault data plane)."""
 import datetime
 
-from ..core import check, Finding, NotEvaluated, p, low, is_true, label, parse_time
+from ..core import check, Finding, NotEvaluated, p, g, low, is_true, label, parse_time
 
 KV = 'microsoft.keyvault/vaults'
 BASELINE = 'https://learn.microsoft.com/security/benchmark/azure/baselines/key-vault-security-baseline'
@@ -167,3 +167,31 @@ def cert_expiry(inv):
                 bad.append("%s (expires %s)" % ((it.get('id') or '').rstrip('/').split('/')[-1], exp.strftime('%Y-%m-%d')))
         if bad:
             yield Finding(kv['id'], "%s: %s" % (label(kv), ', '.join(sorted(bad)[:25])))
+
+
+ARM_KV = '?api-version=2023-07-01'
+
+
+@check(id='azure-cspm-keyvault-009', service='Key Vault', rating=1,
+       title='Key Vault keys are not rotated automatically',
+       description='Enabled keys in the vault have no rotation policy that rotates them automatically. Keys that belong to certificates are skipped, because they are renewed with the certificate.',
+       rationale='Keys that depend on someone remembering to rotate them are often never rotated, so a leaked key stays useful.',
+       remediation='Add a rotation policy with a rotate action to each key, after checking that the applications use the latest key version: az keyvault key rotation-policy update --vault-name <vault> -n <key> --value <policy.json>',
+       references=['https://learn.microsoft.com/azure/key-vault/keys/how-to-configure-key-rotation', BASELINE],
+       mcsb=['DP-6'])
+def key_rotation(inv):
+    # the management API is used, so this works for vaults behind a firewall as well
+    for kv, keys in inv.child_lists(_vaults(inv), '/keys' + ARM_KV):
+        names = []
+        for key, body in inv.children([k for k in keys if p(k, 'attributes.enabled') is not False], ARM_KV):
+            actions = [low(g(a, 'action.type')) for a in p(body or {}, 'rotationPolicy.lifetimeActions') or []]
+            if 'rotate' not in actions:
+                names.append(key['name'])
+        if not names:
+            continue
+        for _, secrets in inv.child_lists([kv], '/secrets' + ARM_KV):
+            certs = set(low(s.get('name')) for s in secrets
+                        if low(p(s, 'contentType')) in ('application/x-pkcs12', 'application/x-pem-file'))
+            names = sorted(n for n in names if low(n) not in certs)
+            if names:
+                yield Finding(kv['id'], "%s: %d key(s) without automatic rotation: %s" % (label(kv), len(names), ', '.join(names[:25])))

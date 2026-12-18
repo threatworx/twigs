@@ -1,5 +1,8 @@
 """Governance and Azure RBAC checks."""
-from ..core import check, Finding, p, low, sub_of, name_of
+import json
+
+from ..core import check, Finding, NotEvaluated, p, low, label, sub_of, name_of
+from .compute import _managed_elsewhere
 
 BASELINE = 'https://learn.microsoft.com/azure/role-based-access-control/best-practices'
 OWNER = '8e3af657-a8ff-443c-a75c-2fe8c4bcb635'
@@ -202,3 +205,102 @@ def policy_assignments(inv):
         if not any(_applies_to_sub(inv, s, sub) for s in scopes):
             yield Finding('/subscriptions/' + sub, "Subscription %s has no Azure Policy assignment" % inv.sub_name(sub))
 
+
+
+LOCKS = '/subscriptions/{sub}/providers/Microsoft.Authorization/locks?api-version=2016-09-01'
+# resources whose deletion loses data, keys or backups
+LOCK_TYPES = {
+    'microsoft.keyvault/vaults': 'Key vault',
+    'microsoft.storage/storageaccounts': 'Storage account',
+    'microsoft.recoveryservices/vaults': 'Recovery Services vault',
+    'microsoft.dataprotection/backupvaults': 'Backup vault',
+    'microsoft.sql/servers': 'SQL server',
+    'microsoft.sql/managedinstances': 'SQL Managed Instance',
+    'microsoft.dbforpostgresql/flexibleservers': 'PostgreSQL server',
+    'microsoft.dbformysql/flexibleservers': 'MySQL server',
+    'microsoft.documentdb/databaseaccounts': 'Cosmos DB account',
+}
+
+
+def lock_covers(scopes, resource_id):
+    """Locks are inherited: one on the subscription, resource group or resource itself protects the resource."""
+    rid = low(resource_id)
+    return any(rid == s or rid.startswith(s + '/') for s in scopes)
+
+
+@check(id='azure-cspm-governance-008', service='Governance', rating=2,
+       title='Data or key store has no resource lock',
+       description='No CanNotDelete or ReadOnly lock on the resource, its resource group or the subscription protects this vault, database server or storage account from deletion.',
+       rationale='Deleting one of these resources can destroy data, encryption keys or backups. A lock stops accidental deletion, and adds a step that shows up in the activity log when someone removes it on purpose.',
+       remediation='az lock create --name do-not-delete --lock-type CanNotDelete --resource <resource id> (or put the lock on the resource group). Resources that are disposable can be accepted as they are.',
+       references=['https://learn.microsoft.com/azure/azure-resource-manager/management/lock-resources'],
+       mcsb=['AM-3'])
+def resource_locks(inv):
+    by_sub = {}
+    for r in inv.resources(*sorted(LOCK_TYPES)):
+        if not _managed_elsewhere(r):
+            by_sub.setdefault(sub_of(r['id']), []).append(r)
+    for sub, locks in inv.per_subscription(LOCKS, [s for s in inv.sub_ids if s in by_sub]):
+        scopes = [low(x.get('id')).split('/providers/microsoft.authorization/locks/', 1)[0] for x in locks]
+        for r in by_sub[sub]:
+            if not lock_covers(scopes, r['id']):
+                yield Finding(r['id'], "%s %s has no lock" % (LOCK_TYPES[low(r.get('type'))], label(r)))
+
+
+LOCATION_POLICY = 'e56962a6-4747-49cd-b67b-bf8b01975c4c'   # built-in: Allowed locations
+VM_SIZE_POLICY = 'cccc23c7-8427-4f53-ad12-b6a63eb452b3'    # built-in: Allowed virtual machine size SKUs
+POLICY_API = '?api-version=2021-06-01'
+
+
+def policy_limits(inv, definition_id):
+    """Which of {'regions', 'VM sizes'} a policy or initiative restricts. Built-ins are matched by ID;
+    custom policies by looking for a deny rule on location or VM size."""
+    did = low(definition_id)
+    if '/policysetdefinitions/' in did:
+        out = set()
+        for member in p(inv.get(definition_id + POLICY_API) or {}, 'policyDefinitions') or []:
+            out |= policy_limits(inv, member.get('policyDefinitionId') or '')
+        return out
+    if name_of(did) == LOCATION_POLICY:
+        return {'regions'}
+    if name_of(did) == VM_SIZE_POLICY:
+        return {'VM sizes'}
+    if did.startswith('/providers/microsoft.authorization/'):
+        return set()   # any other built-in
+    props = (inv.get(definition_id + POLICY_API) or {}).get('properties') or {}
+    rule = low(json.dumps([props.get('policyRule'), props.get('parameters')]))
+    if '"deny"' not in rule:
+        return set()
+    out = set()
+    if '"field": "location"' in rule:
+        out.add('regions')
+    if 'microsoft.compute/virtualmachines/sku.name' in rule or 'hardwareprofile.vmsize' in rule:
+        out.add('VM sizes')
+    return out
+
+
+@check(id='azure-cspm-governance-009', service='Governance', rating=2,
+       title='No policy limits regions or VM sizes',
+       description='No enforced Azure Policy assignment restricts the regions, or the VM sizes, that can be used in the subscription.',
+       rationale='These two policies limit what someone with stolen access can do: mining depends on large machines in any region with free quota. They also prevent expensive mistakes.',
+       remediation='Assign the built-in policies "Allowed locations" and "Allowed virtual machine size SKUs" to the subscription or its management group, listing only what your teams and CycleCloud clusters use.',
+       references=['https://learn.microsoft.com/azure/governance/policy/samples/built-in-policies', 'https://learn.microsoft.com/azure/governance/policy/overview'],
+       mcsb=['AM-2', 'PV-1'])
+def policy_guardrails(inv):
+    assignments = inv.resources('microsoft.authorization/policyassignments', table='policyresources')
+    for sub in inv.sub_ids:
+        found, unread = set(), []
+        for a in assignments:
+            if low(p(a, 'enforcementMode') or 'Default') != 'default' or not _applies_to_sub(inv, low(p(a, 'scope')).rstrip('/'), sub):
+                continue
+            if not p(a, 'policyDefinitionId'):
+                continue
+            try:
+                found |= policy_limits(inv, p(a, 'policyDefinitionId'))
+            except NotEvaluated:
+                unread.append(a.get('name') or a['id'])
+        missing = [x for x in ('regions', 'VM sizes') if x not in found]
+        if missing and unread:
+            inv.skip("subscription %s: policy definition not readable for: %s" % (inv.sub_name(sub), ', '.join(unread)))
+        elif missing:
+            yield Finding('/subscriptions/' + sub, "Subscription %s has no enforced policy limiting: %s" % (inv.sub_name(sub), ', '.join(missing)))

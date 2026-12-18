@@ -741,6 +741,13 @@ def get_logged_in_user_details():
                 ret_dict = json.load(fd)
     return ret_dict
 
+HIDDEN_MODES = ('azure_cis',)
+
+class VisibleModes(dict):
+    """Modes offered by the command line. Hidden modes are accepted, but not listed in help and error messages."""
+    def __iter__(self):
+        return (mode for mode in dict.__iter__(self) if mode not in HIDDEN_MODES)
+
 def main(args=None):
 
     try:
@@ -1206,6 +1213,7 @@ def main(args=None):
         parser_linux.add_argument('--assetname', help='A name/label to be assigned to the discovered asset')
         parser_linux.add_argument('--no_ssh_audit', action='store_true', help='Skip ssh audit')
         parser_linux.add_argument('--no_host_benchmark', action='store_true', help='Skip host benchmark audit')
+        parser_linux.add_argument('--no_pqc_check', action='store_true', help='Skip post-quantum cryptography readiness checks (system crypto libraries, post-quantum key exchange on the host\'s TLS services)')
         parser_linux.add_argument('--check_vuln', action='append', help='Run plugin to detect impact of specified vulnerabilities. You can use this option multiple times to specify multiple vulnerabilities')
         parser_linux.add_argument('--check_all_vulns', action='store_true', help='Run plugins to detect impact of all vulnerabilities')
         parser_linux.add_argument('--shadow_ai', action='store_true', help='Discover shadow AI on the host: AI desktop apps, CLI tools, local LLM runtimes/services, IDE and browser AI extensions, and locally stored AI models (public and custom/private)')
@@ -1339,6 +1347,7 @@ def main(args=None):
         parser_easm.add_argument('--permutation_limit', help=argparse.SUPPRESS, default=3000, type=int)
         parser_easm.add_argument('--no_version_probe', action='store_true', help=argparse.SUPPRESS)
         parser_easm.add_argument('--no_eol_check', action='store_true', help='Do not check discovered products / OS versions for end-of-life (vendor-unsupported) releases')
+        parser_easm.add_argument('--no_pqc_check', action='store_true', help='Do not check TLS / SSH key exchange and certificates for post-quantum cryptography readiness')
         parser_easm.add_argument('--no_content_discovery', action='store_true', help=argparse.SUPPRESS)
         parser_easm.add_argument('--content_discovery_limit', help=argparse.SUPPRESS, default=15000, type=int)
         parser_easm.add_argument('--no_reverse_ip', action='store_true', help=argparse.SUPPRESS)
@@ -1400,7 +1409,8 @@ def main(args=None):
 
 
         # Arguments required for Azure CIS benchmarks
-        parser_az_cis = subparsers.add_parser("azure_cis", help = "[Deprecated: use azure-cspm] Run Azure CIS benchmarks")
+        # Deprecated in favour of azure-cspm: still works, but is hidden (see HIDDEN_MODES)
+        parser_az_cis = subparsers.add_parser("azure_cis")
         parser_az_cis.add_argument('--assetid', help='A unique ID to be assigned to the discovered asset', required=True)
         parser_az_cis.add_argument('--assetname', help='A name/label to be assigned to the discovered asset')
 
@@ -1499,6 +1509,7 @@ def main(args=None):
         parser_trustmodel.add_argument('--status_filter', help=argparse.SUPPRESS)
         parser_trustmodel.add_argument('--evaluation_id', help=argparse.SUPPRESS, type=int)
 
+        subparsers.choices = VisibleModes(subparsers.choices)
         args = parser.parse_args()
         if args.mode == 'azure_cspm':
             args.mode = 'azure-cspm'

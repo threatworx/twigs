@@ -1,5 +1,5 @@
 """Microsoft Defender for Cloud checks (plans, security contacts, integrations)."""
-from ..core import check, Finding, NotEvaluated, p, low, is_true
+from ..core import check, Finding, NotEvaluated, p, low, is_true, name_of
 
 BASELINE = 'https://learn.microsoft.com/azure/defender-for-cloud/defender-for-cloud-introduction'
 PRICINGS = '/subscriptions/{sub}/providers/Microsoft.Security/pricings?api-version=2024-01-01'
@@ -27,10 +27,11 @@ def _pricings(inv, sub):
 
 
 def _plan_check(num, plan, display, types, rating):
+    product = 'Defender CSPM' if plan == 'CloudPosture' else 'Defender for ' + display
     @check(id='azure-cspm-defender-%03d' % num, service='Defender for Cloud', rating=rating,
-           title='Microsoft Defender for %s is not enabled' % display,
-           description='The subscription contains resources covered by the Defender for %s plan, but the plan is on the Free tier.' % display
-           if types else 'The Defender for %s plan is on the Free tier for the subscription.' % display,
+           title='Microsoft %s is not enabled' % product,
+           description='The subscription contains resources covered by the %s plan, but the plan is on the Free tier.' % product
+           if types else 'The %s plan is on the Free tier for the subscription.' % product,
            rationale='Defender plans provide threat detection and alerts for attacks against these resources; without them, suspicious activity goes unnoticed.',
            remediation='Enable the plan: az security pricing create -n %s --tier standard (review pricing first).' % plan,
            references=[BASELINE, 'https://learn.microsoft.com/azure/defender-for-cloud/connect-azure-subscription'],
@@ -50,7 +51,7 @@ def _plan_check(num, plan, display, types, rating):
             tier = p(entry, 'pricingTier') or 'Free'
             if low(tier) != 'standard':
                 yield Finding('/subscriptions/%s/providers/Microsoft.Security/pricings/%s' % (sub, plan),
-                              "Subscription %s: Defender for %s is %s" % (inv.sub_name(sub), display, tier))
+                              "Subscription %s: %s is %s" % (inv.sub_name(sub), product, tier))
     fn.__name__ = 'plan_' + plan.lower()
     return fn
 
@@ -170,3 +171,76 @@ def mcas_integration(inv):
         if s is not None and not is_true(p(s, 'enabled')):
             yield Finding('/subscriptions/%s/providers/Microsoft.Security/settings/MCAS' % sub,
                           "Subscription %s: Defender for Cloud Apps integration is disabled" % inv.sub_name(sub))
+
+
+_plan_check(17, 'CloudPosture', 'CSPM', None, 1)
+_plan_check(18, 'SqlServerVirtualMachines', 'SQL servers on machines',
+            ['microsoft.sqlvirtualmachine/sqlvirtualmachines', 'microsoft.azurearcdata/sqlserverinstances'], 3)
+
+
+# --------------------------------------------------------------------------
+# attack paths and vulnerability findings
+# --------------------------------------------------------------------------
+@check(id='azure-cspm-defender-019', service='Defender for Cloud', rating=2,
+       title='No notifications for attack paths',
+       description='Microsoft Defender CSPM is enabled, but no security contact is notified by email about attack paths.',
+       rationale='An attack path is a combination of weaknesses that leads from the Internet to a sensitive resource. If nobody is told about it, it stays open.',
+       remediation='Defender for Cloud > Environment settings > <subscription> > Email notifications: turn on notifications about attack paths, with risk level High or lower.',
+       references=['https://learn.microsoft.com/azure/defender-for-cloud/configure-email-notifications'],
+       mcsb=['IR-2', 'PV-5'])
+def attack_path_notifications(inv):
+    for sub in inv.sub_ids:
+        try:
+            if low(p(_pricings(inv, sub).get('cloudposture', {}), 'pricingTier')) != 'standard':
+                continue     # no attack paths; reported by azure-cspm-defender-017
+            contacts = inv.get_list(CONTACTS.format(sub=sub) % '2023-12-01-preview')
+        except NotEvaluated as e:
+            inv.skip("subscription %s: %s" % (inv.sub_name(sub), str(e)))
+            continue
+        if not any(p(c, 'isEnabled') is not False and low(s.get('sourceType')) == 'attackpath' and s.get('minimalRiskLevel')
+                   for c in contacts for s in p(c, 'notificationsSources') or []):
+            yield Finding('/subscriptions/%s/providers/Microsoft.Security/securityContacts/default' % sub,
+                          "Subscription %s: nobody is notified about attack paths" % inv.sub_name(sub))
+
+
+VM_VA = 'ffff0522-1e88-47fc-8382-2a80ba848f5d'              # Machines should have a vulnerability assessment solution
+RUNNING_IMAGES = 'c609cf0f-71ab-41e9-a3c6-9a1f7fe1b8d5'     # Running container images should have vulnerabilities resolved
+REGISTRY_IMAGES = 'c0b7cfc6-3172-465a-b378-53c7ff2cc0d5'    # Registry container images should have vulnerabilities resolved
+
+
+def _unhealthy(inv, *assessments):
+    """[(resource id, assessment id)] that Defender for Cloud reports as unhealthy."""
+    rows = inv.query("securityresources | where type =~ 'microsoft.security/assessments' | where name in~ (%s) "
+                     "| project id, name, type, subscriptionId, properties" % ', '.join("'%s'" % a for a in assessments))
+    out = []
+    for r in rows:
+        if low(r.get('name')) in assessments and low(p(r, 'status.code')) == 'unhealthy':
+            rid = p(r, 'resourceDetails.Id') or r['id']
+            out.append((rid[:low(rid).rfind('/providers/microsoft.security/assessments/')] if '/microsoft.security/assessments/' in low(rid) else rid,
+                        low(r['name'])))
+    return out
+
+
+@check(id='azure-cspm-defender-020', service='Defender for Cloud', rating=4,
+       title='Container images have known vulnerabilities',
+       description='Defender for Cloud found unresolved vulnerabilities in container images that are running in the cluster or stored in the registry. Needs Microsoft Defender for Containers or Defender CSPM.',
+       rationale='Attackers use published vulnerabilities in images to get into a cluster. Images that are already running are exposed right now.',
+       remediation='Open the recommendation in Defender for Cloud to see the images, rebuild them on an updated base image, redeploy, and delete old images from the registry.',
+       references=['https://learn.microsoft.com/azure/defender-for-cloud/view-and-remediate-vulnerabilities-containers'],
+       mcsb=['PV-5', 'PV-6'])
+def image_vulnerabilities(inv):
+    for rid, assessment in _unhealthy(inv, RUNNING_IMAGES, REGISTRY_IMAGES):
+        yield Finding(rid, "%s: %s container images with unresolved vulnerabilities"
+                      % (name_of(rid), 'running' if assessment == RUNNING_IMAGES else 'stored'))
+
+
+@check(id='azure-cspm-compute-011', service='Compute', rating=2,
+       title='VM is not scanned for vulnerabilities',
+       description='Defender for Cloud reports that the machine has no vulnerability assessment solution. Needs Microsoft Defender for Servers.',
+       rationale='Without scans, vulnerable software on the machine stays unknown until it is exploited.',
+       remediation='Turn on "Vulnerability assessment for machines" or agentless scanning in the Defender for Servers plan settings.',
+       references=['https://learn.microsoft.com/azure/defender-for-cloud/deploy-vulnerability-assessment-defender-vulnerability-management'],
+       mcsb=['PV-5'])
+def vm_vulnerability_scan(inv):
+    for rid, _ in _unhealthy(inv, VM_VA):
+        yield Finding(rid, "%s has no vulnerability assessment solution" % name_of(rid))

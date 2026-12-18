@@ -21,6 +21,7 @@ tldextract
 builtwith
 beautifulsoup4
 mmh3
+ssh-audit>=3.3.0
 pyvmomi<9; python_version<"3.10"
 pyvmomi; python_version>="3.10"
 python-crontab; sys_platform != "win32"
