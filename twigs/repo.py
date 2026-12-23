@@ -325,76 +325,38 @@ def process_package_json_files(files, args, localpath):
                     p1list.append(pname)
     return plist, p1list 
 
-def filter_used_npm_dependencies(args, deplist, localpath):
+# Return the dependencies whose name is referenced in any source file under
+# localpath with one of the given extensions. get_pattern(name) returns the
+# (extended, case insensitive) grep pattern which identifies a reference.
+# Dependency names and file names come from the code being scanned and cannot be
+# trusted, so they must never be passed through a shell.
+def filter_used_dependencies(deplist, localpath, extensions, get_pattern):
     logging.debug("Number of dependencies before used filter: "+str(len(deplist)))
-    dev_null_device = open(os.devnull, "w")
+    source_files = [f for f in lib_utils.find_files(os.path.abspath(localpath), '')
+                    if f.endswith(extensions) and os.path.isfile(f) and not os.path.islink(f)]
+    file_list = b'\0'.join(os.fsencode(f) for f in source_files)
     fdlist = []
-    f_handle, f_path = tempfile.mkstemp('.txt', 'tw-find-output-')
-    find_cmd = "find "+localpath+" -type f -name '*.js' -or -name '*.ts' > " + f_path
-    try:
-        out = subprocess.check_output([find_cmd], stderr=dev_null_device, shell=True)
-        out = out.decode(args.encoding)
-    except subprocess.CalledProcessError:
-        if logging_enabled:
-            logging.debug("Error running command...unable to filter used npm depdencies")
-        return deplist
     for d in deplist:
         dname = d.split()[0].strip()
-        if dname in fdlist:
-            continue
-        #print("Checking dependency for "+d)
-        cmd = "cat %s | xargs -r egrep -ni '(import|require|loader|plugins|%s).*['\"](%s|.?\d+)[\"']' -m 1 | wc -l " % (f_path, dname, dname)
-        #print(cmd)
+        cmdarr = ['xargs', '-0', '-r', 'grep', '-E', '-i', '-l', '-m', '1', '-e', get_pattern(dname), '--']
         try:
-            out = subprocess.check_output([cmd], stderr=dev_null_device, shell=True)
-            out = out.decode(args.encoding)
-        except subprocess.CalledProcessError:
-            if logging_enabled:
-                logging.debug("Error running command")
-            dev_null_device.close()
-            continue
-        if out.strip() != '0':
-            #print(dname+" is used")
+            out = subprocess.run(cmdarr, input=file_list, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+        except (OSError, ValueError) as e:
+            # Could not check for usage, so report the dependency rather than miss it
+            logging.debug("Unable to check if dependency is used: %s", e)
             fdlist.append(d)
-    dev_null_device.close()
-    os.remove(f_path)
+            continue
+        if out:
+            fdlist.append(d)
     logging.debug("Number of dependencies after used filter: "+str(len(fdlist)))
     return fdlist
 
+def filter_used_npm_dependencies(args, deplist, localpath):
+    return filter_used_dependencies(deplist, localpath, ('.js', '.ts'),
+        lambda dname: r'(import|require|loader|plugins|%s).*[](%s|.?\d+)[]' % (dname, dname))
+
 def filter_used_dotnet_dependencies(args, deplist, localpath):
-    logging.debug("Number of dependencies before used filter: "+str(len(deplist)))
-    dev_null_device = open(os.devnull, "w")
-    fdlist = []
-    f_handle, f_path = tempfile.mkstemp('.txt', 'tw-find-output-')
-    find_cmd = "find "+localpath+" -type f -name '*.cs' > " + f_path
-    try:
-        out = subprocess.check_output([find_cmd], stderr=dev_null_device, shell=True)
-        out = out.decode(args.encoding)
-    except subprocess.CalledProcessError:
-        if logging_enabled:
-            logging.debug("Error running command...unable to filter used npm depdencies")
-        return deplist
-    for d in deplist:
-        dname = d.split()[0].strip()
-        if dname in fdlist:
-            continue
-        #logging.debug("Checking dependency for "+d)
-        cmd = "cat %s | xargs -r egrep -ni 'using.*%s' -m 1 | wc -l " % (f_path, dname)
-        try:
-            out = subprocess.check_output([cmd], stderr=dev_null_device, shell=True)
-            out = out.decode(args.encoding)
-        except subprocess.CalledProcessError:
-            if logging_enabled:
-                logging.debug("Error running command")
-            dev_null_device.close()
-            continue
-        if out.strip() != '0':
-            #logging.debug(dname+" is used")
-            fdlist.append(d)
-    dev_null_device.close()
-    os.remove(f_path)
-    logging.debug("Number of dependencies after used filter: "+str(len(fdlist)))
-    return fdlist
+    return filter_used_dependencies(deplist, localpath, ('.cs',), lambda dname: 'using.*%s' % dname)
 
 def discover_package_json(args, localpath):
     files = lib_utils.find_files(localpath, 'package-lock.json')
