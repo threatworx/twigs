@@ -1290,6 +1290,7 @@ def main(args=None):
         parser_website.add_argument('--assetname', help='Optional name/label to be assigned to the web URL asset')
         parser_website.add_argument('--include_info', help=argparse.SUPPRESS, action='store_true')
         parser_website.add_argument('--no_ssl_audit', action='store_true', help='Skip ssl audit')
+        parser_website.add_argument('--no_tech_stack', action='store_true', help='Skip technology stack / software version detection')
 
         # Arguments required for External Attack Surface Management (EASM) discovery
         parser_easm = subparsers.add_parser ("easm", help = "Discover and assess external (internet-facing) attack surface for one or more seeds (domain / hostname / IP / CIDR / ASN)")

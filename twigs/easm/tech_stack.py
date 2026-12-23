@@ -1,6 +1,7 @@
 """Technology stack discovery via HTTP headers, HTML fingerprinting,
-client-side JavaScript library detection, and WordPress core/plugin/theme
-detection (name + version only - reported as products; ThreatWorx's backend
+client-side JavaScript library detection (CDN URLs / versioned filenames
+here; libraries compiled into bundles, Next.js included, in bundle_scan),
+and WordPress core/plugin/theme detection (name + version only - reported as products; ThreatWorx's backend
 handles mapping products to known CVEs, so this module doesn't attempt any
 vulnerability correlation of its own).
 
@@ -36,6 +37,7 @@ except ImportError:
 
 from .constants import RATING_INFO, RATING_LOW, ISSUE_TYPE_WEB_APPLICATION, HTTP_TIMEOUT, USER_AGENT
 from .util import _add_product, _new_issue, _http_get
+from .bundle_scan import scan_bundles
 
 # PHP interpreter banner in X-Powered-By / Server, e.g. "PHP/8.3.10" or
 # "PHP/8.1.2-1ubuntu2.19" - group 2 is a distribution build suffix, if any.
@@ -75,11 +77,10 @@ JS_FILENAME_PATTERNS = [
     ('d3', re.compile(r'\bd3[.\-]v?(\d+\.\d+\.\d+)', re.I)),
 ]
 
-# Content-banner patterns, used only as a fallback for scripts whose URL
-# didn't reveal a version (e.g. a generic bundle name like "main.js"). Only a
-# bounded number of such scripts are fetched per host (MAX_JS_CONTENT_FETCHES
-# below), and only their first few KB - version banners are always near the
-# top of the file in every convention seen here.
+# Leading version banners, checked against the first 8 KB of each script
+# whose URL didn't reveal a version (e.g. a generic bundle name like
+# "main.js"). Libraries compiled into bundles are handled by the signatures
+# in bundle_scan, which fetches those scripts (bounded) and runs these too.
 JS_CONTENT_PATTERNS = [
     ('jquery', re.compile(r'jQuery\s+v(\d+\.\d+\.\d+)')),
     ('jquery', re.compile(r'jQuery\.fn\.jquery\s*=\s*["\'](\d+\.\d+\.\d+[\w.\-]*)["\']')),
@@ -96,11 +97,6 @@ JS_CONTENT_PATTERNS = [
     ('modernizr', re.compile(r'Modernizr (\d+\.\d+\.\d+)')),
     ('chart.js', re.compile(r'Chart\.js v(\d+\.\d+\.\d+)')),
 ]
-
-# Bound on how many scripts we'll fetch content for per host - most scripts
-# resolve via the free CDN-URL/filename patterns above with no extra
-# request; this only covers the remainder (e.g. an app's own bundle).
-MAX_JS_CONTENT_FETCHES = 6
 
 # WordPress plugin/theme detection. Slugs are lifted from wp-content/ URLs in
 # the already-fetched homepage HTML (no extra request); a bounded number then
@@ -120,32 +116,39 @@ WP_VERSION_HDR_RE = re.compile(r'^[ \t]*Version:[ \t]*([0-9][0-9a-z.\-]*)', re.I
 
 
 def _fetch_text_prefix(url, max_bytes=8192):
-    """Fetches only the first few KB of a text resource - enough to catch a JS
-    version-banner comment or a WordPress readme.txt/style.css header - without
-    downloading a potentially large file in full."""
+    """Fetches only the first max_bytes of a text resource - enough to catch a
+    JS version-banner comment or a WordPress readme.txt/style.css header -
+    without downloading a potentially large file in full."""
     try:
         resp = requests.get(url, timeout=HTTP_TIMEOUT, verify=False, stream=True,
                              headers={'User-Agent': USER_AGENT})
         if resp.status_code != 200:
             resp.close()
             return None
-        chunk = next(resp.iter_content(chunk_size=max_bytes), b'')
+        buf = b''
+        for chunk in resp.iter_content(chunk_size=min(max_bytes, 65536)):
+            buf += chunk
+            if len(buf) >= max_bytes:
+                break
         resp.close()
-        return chunk.decode('utf-8', errors='replace')
+        return buf[:max_bytes].decode('utf-8', errors='replace')
     except requests.exceptions.RequestException:
         return None
 
 
 def _detect_js_libraries(html, base_url, products):
+    """Resolves scripts whose URL reveals library + version (public CDN path or
+    versioned filename) with no extra request. Returns the resolved URLs, so
+    the bundle scan skips them."""
     if not HAVE_BS4:
-        return
+        return set()
     try:
         soup = BeautifulSoup(html, 'html.parser')
     except Exception as e:
         logging.debug("HTML parsing error for [%s]: %s", base_url, str(e))
-        return
+        return set()
 
-    unresolved = []
+    resolved = set()
     for script in soup.find_all('script'):
         src = script.get('src')
         if not src:
@@ -159,6 +162,7 @@ def _detect_js_libraries(html, base_url, products):
                 matched = True
                 break
         if matched:
+            resolved.add(abs_url)
             continue
         for name, pattern in JS_FILENAME_PATTERNS:
             m = pattern.search(abs_url)
@@ -166,18 +170,9 @@ def _detect_js_libraries(html, base_url, products):
                 _add_product(products, '%s %s' % (name, m.group(1)))
                 matched = True
                 break
-        if not matched:
-            unresolved.append(abs_url)
-
-    for url in unresolved[:MAX_JS_CONTENT_FETCHES]:
-        content = _fetch_text_prefix(url)
-        if not content:
-            continue
-        for name, pattern in JS_CONTENT_PATTERNS:
-            m = pattern.search(content)
-            if m:
-                _add_product(products, '%s %s' % (name, m.group(1)))
-                break
+        if matched:
+            resolved.add(abs_url)
+    return resolved
 
 
 def _detect_wordpress(resp, base_url, products):
@@ -375,14 +370,16 @@ def _detect_php(resp, products, tags):
         _add_product(products, 'PHP')
 
 
-def check_tech_stack(host, products, tags, asset_id):
+def check_tech_stack(host, products, tags, asset_id, url=None):
+    """Fingerprints the site's root page (https, then http) - or exactly `url`
+    when given, as the webapp/DAST scan does for its target URL."""
     resp = None
     used_url = None
-    for scheme in ('https', 'http'):
-        url = "%s://%s/" % (scheme, host)
-        resp = _http_get(url)
+    for candidate in ([url] if url else ["%s://%s/" % (scheme, host) for scheme in ('https', 'http')]):
+        resp = _http_get(candidate)
         if resp is not None:
-            used_url = url
+            # resolve relative script/asset paths against where any redirect landed
+            used_url = getattr(resp, 'url', None) or candidate
             break
     if resp is None:
         return []
@@ -415,7 +412,9 @@ def check_tech_stack(host, products, tags, asset_id):
         except Exception as e:
             logging.debug("builtwith detection failed for [%s]: %s", used_url, str(e))
 
-    _detect_js_libraries(resp.text, used_url, products)
+    resolved = _detect_js_libraries(resp.text, used_url, products)
+    scan_bundles(resp.text, used_url, products, powered_by=resp.headers.get('X-Powered-By') or '',
+                 skip_urls=resolved, banner_patterns=JS_CONTENT_PATTERNS)
     _detect_wordpress(resp, used_url, products)
 
     favicon_hash = _get_favicon_hash(resp.text, used_url)

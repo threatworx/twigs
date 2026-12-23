@@ -898,6 +898,7 @@ def _process_scripts(h, hostname, products, ostype):
             wpout = s.getAttribute('output')
             if wpout != None:
                 wplist = wpout.splitlines()
+                entries = []
                 for wp in wplist:
                     wp = wp.strip()
                     if wp == '':
@@ -910,6 +911,21 @@ def _process_scripts(h, hostname, products, ostype):
                         continue
                     if wp == 'themes':
                         continue
+                    entries.append(wp)
+                # The script counts any non-404 response for
+                # /wp-content/{plugins,themes}/<slug>/ as "found", so a server
+                # that redirects every trailing-slash URL (e.g. Next.js' 308)
+                # makes it report its entire wordlist. An entry only carries a
+                # version ("<slug> <version>") when the script also read the
+                # slug's readme.txt / style.css, which such a server can't
+                # fake - so with no versioned entry at all, nothing was
+                # actually confirmed and the whole result is dropped.
+                if entries and not any(len(e.split()) > 1 for e in entries):
+                    logging.warning("Ignoring %d unconfirmed http-wordpress-enum result(s) for [%s] "
+                                    "(no plugin/theme version could be read - likely a redirect/catch-all web server)",
+                                    len(entries), hostname)
+                    entries = []
+                for wp in entries:
                     prodstr = 'wordpress plugin '+wp
                     if prodstr not in products:
                         products.append(prodstr)

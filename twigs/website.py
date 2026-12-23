@@ -15,6 +15,7 @@ import yaml
 from . import fingerprint 
 from . import ssl_audit 
 from .dast_plugins import zap as zap 
+from .easm.tech_stack import check_tech_stack
 
 def get_inventory(args):
     if args.planfile:
@@ -40,6 +41,20 @@ def get_inventory(args):
     asset_data['owner'] = args.handle
     asset_tags = ["DISCOVERY_TYPE:Unauthenticated"]
     asset_data['tags'] = asset_tags
+    asset_data['products'] = []
+
+    if not getattr(args, 'no_tech_stack', False):
+        # Products (with versions, e.g. 'Next.js 15.1.0') for the backend's
+        # CVE mapping - ZAP reports alerts only, never a product inventory.
+        # The check's SRI / mixed-content findings are dropped: ZAP's passive
+        # rules report both already.
+        logging.info("Running technology stack detection for "+args.url)
+        try:
+            check_tech_stack(hostname, asset_data['products'], asset_tags, asset_id, url=args.url)
+        except Exception as e:
+            logging.error("Technology stack detection failed for %s: %s", args.url, str(e))
+        if asset_data['products']:
+            logging.info("Detected products: %s", ', '.join(asset_data['products']))
 
     zap_issues = zap.run_zap(args, asset_id)
     asset_data['config_issues'] = zap_issues
